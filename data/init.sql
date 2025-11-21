@@ -1,0 +1,2 @@
+-- ./data/init.sql
+-- (optioneel) voeg hier raw SQL seeds toe; de Python seed in init_db.py doet al hetzelfde.

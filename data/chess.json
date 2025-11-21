@@ -1,0 +1,21 @@
+{
+  "name": "Schaken",
+  "description": "Schaken is een bordspel voor twee spelers. Elke speler heeft een set stukken: koning, dame, torens, lopers, paarden en pionnen. Spelers doen om de beurt een zet. Het doel is de koning van de tegenstander schaakmat te zetten.",
+  "rules": [
+    "Het bord heeft 8 rijen en 8 kolommen, totaal 64 velden. Linksonder is altijd een zwart veld. Velden worden aangeduid met een letter (kolom) en een cijfer (rij). Voorbeeld: a1 (linksonder), h8 (rechtsboven). Het centrum bestaat uit de vier middelste velden: d4, d5, e4, e5. Horizontale lijnen = rijen, verticale lijnen = kolommen, schuine lijnen = diagonalen.",
+    "Er zijn zes soorten stukken: koning, dame, toren, loper, paard en pion. Elk stuk heeft eigen bewegingsregels.",
+    "Koning: beweegt 1 veld in alle richtingen. Mag niet aangevallen staan. Als koning schaak staat, moet deze verplaatst worden of wordt schaakmat → verlies.",
+    "Dame: mag meerdere velden horizontaal, verticaal of diagonaal bewegen. Slechts één per speler.",
+    "Toren: meerdere velden horizontaal of verticaal bewegen.",
+    "Loper: meerdere velden diagonaal. Blijft altijd op dezelfde kleur veld.",
+    "Paard: L-vorm, kan over andere stukken springen.",
+    "Pion: 1 veld vooruit, eerste zet mag 2 velden. Slaat diagonaal.",
+    "Waarde van stukken: dame 9, toren 5, loper 3, paard 3, pion 1, koning oneindig (schaakmat = verlies).",
+    "Beginopstelling: 8 pionnen op de 2e rij (wit), 7e rij (zwart). 2 torens, 2 lopers, 2 paarden, 1 dame, 1 koning op eerste rij (wit) en achtste rij (zwart). Dame op eigen kleur.",
+    "Aanvallen en verdedigen: een stuk kan een tegenstander slaan of beschermen. Ruil alleen als verdedigend stuk minder waard is.",
+    "Schaak: koning wordt aangevallen. Speler moet koning uit schaak zetten of aanvallend stuk slaan.",
+    "Schaakmat: koning kan niet ontsnappen → verlies. Winnen door tegenstander schaakmat te zetten.",
+    "Bijzondere zetten: rokade (koning veilig zetten + toren activeren), promotie (pion bereikt overkant), en passant (pionnen slaan bij dubbele stap).",
+    "Conclusie: Alle regels behandeld: bord, stukken, zetten, aanvallen, verdedigen, schaak, schaakmat, bijzondere zetten."
+  ]
+}
