@@ -1,0 +1,9 @@
+numpy
+fastapi
+uvicorn
+sqlalchemy
+asyncpg
+psycopg2-binary
+alembic
+requests
+python-dotenv
