@@ -9,7 +9,6 @@
     "Doel: drie eigen symbolen horizontaal, verticaal of diagonaal → winst.",
     "Remise: alle velden bezet, geen drie op rij → gelijkspel.",
     "Strategische tips: eerste zet in midden of hoek strategisch voordeel. Blokkeer tegenstander. Fork = twee gelijktijdige kansen om te winnen.",
-    "Bijzonderheden: online controle van legale zetten. Niet-legale zetten worden geweigerd. Na afloop bord reset voor nieuw spel.",
-    "Conclusie: Alle regels behandeld: bord, zetten, doelen, strategische tips, bijzonderheden online. Spelers kunnen volledig online spelen."
+    "Bijzonderheden: online controle van legale zetten. Niet-legale zetten worden geweigerd. Na afloop bord reset voor nieuw spel."
   ]
 }

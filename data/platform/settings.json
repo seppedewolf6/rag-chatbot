@@ -1,0 +1,14 @@
+{
+  "algemeen": {
+    "taal": ["Nederlands", "Engels", "Frans"],
+    "thema": ["Licht", "Donker"]
+  },
+  "notificaties": {
+    "email": ["Nieuwe berichten", "Speluitnodigingen"],
+    "push": ["Chatberichten", "Vriendschapsverzoeken"]
+  },
+  "privacy": {
+    "zichtbaarheid_profiel": ["Openbaar", "Alleen vrienden", "Alleen ik"],
+    "tracking_opties": ["Cookies", "Spelanalyse"]
+  }
+}
