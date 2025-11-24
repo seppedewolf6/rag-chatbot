@@ -18,6 +18,13 @@ class GameRule(Base):
     id = Column(Integer, primary_key=True, index=True)
     game_id = Column(Integer, ForeignKey("games.id", ondelete="CASCADE"))
     rule_text = Column(Text, nullable=False)
-    step_number = Column(Integer, nullable=False)
+    step_number = Column(Integer, nullable=False) # volgorde van de spelregels
 
     game = relationship("Game", back_populates="rules")
+
+class PlatformInfo(Base):
+    __tablename__ = "platform_info"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String, unique=True, nullable=False)
+    value = Column(Text, nullable=False)
