@@ -13,7 +13,7 @@ services:
       - "6432:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
-      - ./data/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./data/init.sql:/docker-entrypoint-initdb.d/init.sql
 
   fastapi:
     build: .
@@ -21,21 +21,22 @@ services:
     restart: always
     depends_on:
       - db
-      - ollama
     ports:
       - "8000:8000"
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=postgresql+psycopg2://aiuser:aipassword@db:5432/aichatbot
+      DATABASE_URL: postgresql+psycopg2://aiuser:aipassword@db:5432/aichatbot
 
   ollama:
     image: ollama/ollama:latest
     container_name: ollama
-    restart: unless-stopped
     ports:
       - "11434:11434"
+    restart: unless-stopped
     volumes:
-      - ollama_data:/root/.ollama
+      - ollama_data:/root/.ollama   # <-- persistent volume voor modellen
 
 volumes:
   db_data:
-  ollama_data:
+  ollama_data:      # <-- definieer het volume
