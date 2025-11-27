@@ -1,9 +1,9 @@
-numpy
 fastapi
 uvicorn
-sqlalchemy
-asyncpg
-psycopg2-binary
-alembic
+numpy
 requests
+psycopg2-binary
+sqlalchemy
+pydantic
 python-dotenv
+google-genai
