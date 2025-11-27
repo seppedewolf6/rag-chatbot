@@ -1,18 +1,24 @@
 # app/db.py
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy import create_engine, text
 import os
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg2://aiuser:aipassword@db:6432/aichatbot")
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 engine = create_engine(DATABASE_URL)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
-Base = declarative_base()
+def get_context():
+    with engine.connect() as conn:
+        result = conn.execute(
+            text("SELECT id, type, game_name, content, embedding FROM knowledge")
+        )
+        context = []
+        for row in result.fetchall():
+            context.append({
+                "id": row[0],
+                "type": row[1],
+                "game_name": row[2],
+                "content": row[3],
+                "embedding": row[4]
+            })
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+        return context
