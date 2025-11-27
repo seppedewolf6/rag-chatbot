@@ -1,0 +1,50 @@
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Hoe win je het spel vier op een rij?"
+}
+
+###
+
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Wat zijn de dimensies van het bord vier op een rij?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Kan je me iets vertellen over het platform?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Hoe speel je het spel schaken?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Hoe speel je het spel monopoly?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Kan je me iets vertellen over het inloggen op het platform?"
+}
+
+
+
