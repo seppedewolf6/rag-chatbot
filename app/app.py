@@ -7,31 +7,46 @@ from typing import Optional
 
 app = FastAPI(title="Boardgame AI Chatbot")
 
+
 class ChatRequest(BaseModel):
     question: str
 
+
+class SourceItem(BaseModel):
+    id: int
+    category: str
+    content: str
+
+
 class ChatResponse(BaseModel):
     answer: str
+    sources: list[SourceItem]
 
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     try:
         # 2a. RAG voor spelregels
-        context = rag_query(req.question)
+        rag_result = rag_query(req.question)
+        context_text = rag_result["context_text"]
+        sources = rag_result["sources"]
 
-        if not context.strip():
+        if not context_text.strip():
             return ChatResponse(
-                answer="Ik kon geen relevante informatie over het platform vinden om uw vraag te beantwoorden."
+                answer="Ik kon geen relevante informatie vinden.",
+                sources=[]
             )
 
         # 3. Genereer het uiteindelijke antwoord met de opgehaalde context
-        print(f"[LOG] Prompt naar model:\nVraag: {req.question}\nContext:\n{context}\n---")
+        print(f"[LOG] Prompt naar model:\nVraag: {req.question}\nContext:\n{context_text}\n---")
         # lokaal model
-        #answer = generate_answer(req.question, context)
+        # answer = generate_answer(req.question, context)
         # Bestaande model met api call
-        answer = generate_answer_gemini(req.question, context)
-        return ChatResponse(answer=answer)
+        answer = generate_answer_gemini(req.question, context_text)
+        return ChatResponse(
+            answer=answer,
+            sources=sources
+        )
 
     except (ConnectionError, ValueError) as e:
         # Vang fouten gerelateerd aan de LLM-verbinding of parsing
