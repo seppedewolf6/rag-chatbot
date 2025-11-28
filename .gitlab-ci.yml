@@ -19,4 +19,4 @@ build_image:
     - echo "Pushing image to GitLab Registry..."
     - docker push $CI_REGISTRY_IMAGE:latest
   only:
-    - main
+    - branches
