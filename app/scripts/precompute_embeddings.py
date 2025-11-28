@@ -5,22 +5,15 @@ from sqlalchemy import text
 
 def precompute_embeddings():
     with engine.connect() as conn:
-        result = conn.execute(text("SELECT id, type, game_name, content FROM knowledge"))
+        result = conn.execute(text("SELECT id, category, content FROM knowledge"))
 
         for row in result.fetchall():
-            item_id, item_type, game_name, content = row
+            item_id, category, content = row
 
             # Stap 1: Definieer de RAG-prefix
             rag_prefix = "search_document: "
 
-            metadata_parts = []
-            metadata_parts.append(f"Type: {item_type}.")
-
-            if item_type == "game" and game_name:
-                metadata_parts.append(f"Game: {game_name}.")
-
-            # Stap 2: Combineer de metadata en content
-            metadata_str = " ".join(metadata_parts)
+            metadata_str = f"Category: {category}. "
 
             # **DE VERANDERING:** Combineer de RAG-prefix, metadata en content
             text_to_embed = f"{rag_prefix}{metadata_str}Content: {content}"

@@ -32,8 +32,7 @@ def rag_query(question):
    sources = [
        {
            "id": item['id'],
-           "type": item['type'],
-           "game_name": item['game_name'],
+           "category": item['category'],
            "content": item['content']
        }
        for _, item in top_items
