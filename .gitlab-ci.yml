@@ -1,0 +1,22 @@
+image: docker:24.0.5
+
+stages:
+  - build
+
+variables:
+  DOCKER_TLS_CERTDIR: "/certs"
+
+build_image:
+  stage: build
+  services:
+    - docker:24.0.5-dind  # Docker-in-Docker service
+  before_script:
+    # Inloggen op de GitLab Container Registry
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+  script:
+    - echo "Building Docker image..."
+    - docker build -t $CI_REGISTRY_IMAGE:latest .
+    - echo "Pushing image to GitLab Registry..."
+    - docker push $CI_REGISTRY_IMAGE:latest
+  only:
+    - main
