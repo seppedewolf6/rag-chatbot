@@ -48,3 +48,36 @@ Content-Type: application/json
 
 
 
+### Nieuwe tests
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Kan je me iets vertellen over de bijzondere regels bij schaken?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Kan je me vertellen hoe elk stuk mag bewegen?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Kan je me de spelregels van dammen uitleggen?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Kan je me iets vertellen over het spel schaken?"
+}
+
+

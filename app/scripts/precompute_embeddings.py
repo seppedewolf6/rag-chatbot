@@ -15,7 +15,7 @@ def precompute_embeddings():
 
             metadata_str = f"Category: {category}. "
 
-            # **DE VERANDERING:** Combineer de RAG-prefix, metadata en content
+            # Combineer de RAG-prefix, metadata en content voor beter prompt en embedding
             text_to_embed = f"{rag_prefix}{metadata_str}Content: {content}"
 
             emb = embed_text(text_to_embed)
