@@ -16,7 +16,6 @@ def rag_query(question):
    search_query_text = f"search_query: {question}"
    question_emb = embed_text(search_query_text)
 
-
    scored = []
    for item in contextdb:
        text_emb = item['embedding']
@@ -37,7 +36,6 @@ def rag_query(question):
        }
        for _, item in top_items
    ]
-
 
    return {
        "context_text": context_text,

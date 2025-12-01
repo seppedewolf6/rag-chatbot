@@ -5,7 +5,6 @@ CREATE TABLE IF NOT EXISTS knowledge
 (
     id        SERIAL PRIMARY KEY,
     source    VARCHAR(255),  -- <-- NIEUWE KOLOM TOEGEVOEGD
-    category  VARCHAR(50), --Mag potentieel weg, wordt nu ingevuld met dummy data
     content   TEXT,
     embedding FLOAT8[]
 );

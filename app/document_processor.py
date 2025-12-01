@@ -6,7 +6,7 @@ import re
 # Definiëren van een standaard chunk-grootte
 CHUNK_SIZE = 1000
 # Nieuwe parameter: hoeveel zinnen van de vorige chunk moeten overlappen in de volgende.
-OVERLAP_SENTENCE_COUNT = 2
+OVERLAP_SENTENCE_COUNT = 3
 
 
 def chunk_text(text: str) -> List[str]:

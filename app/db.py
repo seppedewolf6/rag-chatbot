@@ -40,8 +40,8 @@ def insert_knowledge_chunk(db: Session, chunk_data: Dict, vector_list: List[floa
 
     # Sla de data op in de database
     sql_statement = text("""
-                         INSERT INTO knowledge (source, content, category, embedding)
-                         VALUES (:source, :content, 'uploaded_document', :embedding)
+                         INSERT INTO knowledge (source, content, embedding)
+                         VALUES (:source, :content, :embedding)
                          """)
 
     db.execute(sql_statement, {
