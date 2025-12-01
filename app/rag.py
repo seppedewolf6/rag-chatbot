@@ -1,6 +1,6 @@
 # app/rag.py
 import numpy as np
-from app.model import embed_text, generate_answer
+from app.model import embed_text
 from app.db import get_context
 
 def cosine(a, b):
@@ -15,7 +15,6 @@ def rag_query(question):
 
    search_query_text = f"search_query: {question}"
    question_emb = embed_text(search_query_text)
-
 
    scored = []
    for item in contextdb:
@@ -32,12 +31,11 @@ def rag_query(question):
    sources = [
        {
            "id": item['id'],
-           "category": item['category'],
+           "source": item['source'],
            "content": item['content']
        }
        for _, item in top_items
    ]
-
 
    return {
        "context_text": context_text,
