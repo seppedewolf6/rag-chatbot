@@ -2,7 +2,9 @@
 from fastapi import APIRouter, HTTPException, UploadFile, File
 from fastapi.params import Depends
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+
+from app.api.dto.chat_request import ChatRequest
+from app.api.dto.chat_response import ChatResponse
 
 from app.infrastructure.database.sqlalchemy_repository import (
     get_db,
@@ -15,25 +17,10 @@ from app.infrastructure.model.gemini_llm import generate_answer_gemini
 
 router = APIRouter(prefix="", tags=["Chatbot"])
 
-
-class ChatRequest(BaseModel):
-    question: str
-
-
-class SourceItem(BaseModel):
-    id: int
-    source: str
-    content: str
-
-
-class ChatResponse(BaseModel):
-    answer: str
-    sources: list[SourceItem]
-
-
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     try:
+        # RAG voor spelregels
         rag_result = rag_query(req.question)
         context_text = rag_result["context_text"]
         sources = rag_result["sources"]
@@ -44,8 +31,12 @@ def chat(req: ChatRequest):
                 sources=[]
             )
 
+        # Genereer het uiteindelijke antwoord met de opgehaalde context
         print(f"[LOG] Prompt naar model:\nVraag: {req.question}\nContext:\n{context_text}\n---")
 
+        # lokaal model
+        # answer = generate_answer(req.question, context)
+        # Bestaande model met api call
         answer = generate_answer_gemini(req.question, context_text)
 
         return ChatResponse(
@@ -54,6 +45,7 @@ def chat(req: ChatRequest):
         )
 
     except (ConnectionError, ValueError) as e:
+        # Vang fouten gerelateerd aan de LLM-verbinding of parsing
         print(f"Fout in LLM/Embedding operatie: {e}")
         raise HTTPException(
             status_code=503,
@@ -61,13 +53,14 @@ def chat(req: ChatRequest):
         )
 
     except Exception as e:
+        # Vang alle andere onverwachte fouten
         print(f"Onverwachte serverfout: {e}")
         raise HTTPException(
             status_code=500,
             detail="Onverwachte interne fout."
         )
 
-
+# Nieuw endpoint om documenten te uploaden en te verwerken
 @router.post("/upload-document")
 async def upload_document(
     file: UploadFile = File(...),
@@ -77,9 +70,11 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="Alleen PDF-bestanden toegestaan.")
 
     try:
+        # Lees de binaire inhoud van het geüploade bestand
         file_content = await file.read()
         filename = file.filename
 
+        # Parse de PDF en split de tekst in chunks
         chunks_to_process = process_pdf_for_rag(file_content, filename)
 
         if not chunks_to_process:
@@ -90,14 +85,20 @@ async def upload_document(
 
         print(f"[LOG] {len(chunks_to_process)} chunks gegenereerd. Start embedding...")
 
+        # Embedden en opslaan in de database
         total_stored = 0
         for chunk_data in chunks_to_process:
+
+            # Genereer de embedding vector
             vector_list = embed_text(chunk_data["text_to_embed"])
+
+            # Sla de data op in de database via de abstracte functie
             insert_knowledge_chunk(db, chunk_data, vector_list)
             total_stored += 1
 
         db.commit()
 
+        # Retourneren van de chunks als bevestiging van verwerking
         return {
             "message": "PDF verwerkt en chunks opgeslagen.",
             "filename": filename,

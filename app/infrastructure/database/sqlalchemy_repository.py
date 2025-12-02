@@ -34,10 +34,11 @@ def get_context():
 
 
 def insert_knowledge_chunk(db: Session, chunk_data: Dict, vector_list: List[float]):
+    # Sla de data op in de database
     sql = text("""
-        INSERT INTO knowledge (source, content, embedding)
-        VALUES (:source, :content, :embedding)
-    """)
+               INSERT INTO knowledge (source, content, embedding)
+               VALUES (:source, :content, :embedding)
+               """)
 
     db.execute(sql, {
         "source": chunk_data["source_filename"],
