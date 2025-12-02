@@ -1,6 +1,6 @@
 # scripts/precompute_embeddings.py
-from app.db import engine
-from app.model import embed_text
+from app.infrastructure.database.sqlalchemy_repository import engine
+from app.infrastructure.model.ollama_embedding import embed_text
 from sqlalchemy import text
 
 def precompute_embeddings():
