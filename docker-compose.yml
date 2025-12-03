@@ -27,6 +27,8 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql+psycopg2://aiuser:aipassword@db:5432/aichatbot
+    volumes:
+      - ./app:/app/app
 
   ollama:
     image: ollama/ollama:latest

@@ -9,3 +9,5 @@ python-dotenv
 google-genai
 pypdf
 python-multipart
+langchain_text_splitters
+sentence_transformers
