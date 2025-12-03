@@ -1,21 +1,16 @@
-# app/model.py
+# app/infrastructure/model/ollama_embedding.py
 import requests
-import google.genai as genai
-from dotenv import load_dotenv
-import os
-
-load_dotenv()
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 OLLAMA_URL = "http://ollama:11434"
 
 #Omzetten van tekst naar numerieke vectoren met een model genaamd nomic-embed-text van ollama
-
-def embed_text(text):
+def embed_text(text: str):
+    """Generate text embeddings using the Ollama embedding model."""
     resp = requests.post(
         f"{OLLAMA_URL}/api/embeddings",
         json={"model": "nomic-embed-text", "prompt": text},
     )
+
     data = resp.json()
 
     # debug print om te checken wat terugkomt
@@ -59,25 +54,3 @@ def embed_text(text):
 
 #API call naar gemini 2.5
 
-gemini_client = genai.Client(api_key=GEMINI_API_KEY)
-
-
-def generate_answer_gemini(question: str, context: str):
-
-    # Maak de gestructureerde prompt aan, inclusief de rol en context.
-    prompt = f"""
-Je bent een bordspel-assistent.
-Gebruik de volgende regels als context voor je antwoord. Baseer je antwoord strikt op deze context:
-
-{context}
-
-Dit is de vraag van de gebruiker: {question}
-Antwoord duidelijk en gebruik stappen waar nodig.
-"""
-
-    response = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",  # Een snel en capabel model voor deze taak
-        contents=prompt
-    )
-
-    return response.text

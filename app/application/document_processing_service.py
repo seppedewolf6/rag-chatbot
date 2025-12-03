@@ -1,3 +1,4 @@
+# app/document_processing/document_processing_service.py
 from typing import List, Dict
 import pypdf
 import io
@@ -5,17 +6,17 @@ import re
 
 # Definiëren van een standaard chunk-grootte
 CHUNK_SIZE = 1000
-# Nieuwe parameter: hoeveel zinnen van de vorige chunk moeten overlappen in de volgende.
+
+# Hoeveel zinnen van de vorige chunk moeten overlappen in de volgende.
 OVERLAP_SENTENCE_COUNT = 3
 
 
 def chunk_text(text: str) -> List[str]:
-
     # Splitst de volledige tekst van een document op in chunks met overlap van zinnen
 
     # Gebruik regex om te splitsen op sentence-ending interpunctie gevolgd door witruimte.
     sentences = re.split(r'(?<=[.!?])\s+', text)
-    sentences = [s.strip() for s in sentences if s.strip()]  # Opschonen van lege strings
+    sentences = [s.strip() for s in sentences if s.strip()]
 
     chunks = []
     current_chunk = ""
@@ -28,7 +29,6 @@ def chunk_text(text: str) -> List[str]:
     current_sentences_in_chunk = []
 
     for sentence in sentences:
-
         # Voeg een spatie toe voor lengteberekening, tenzij het de eerste zin is
         sentence_with_space = sentence + " "
 
@@ -45,6 +45,7 @@ def chunk_text(text: str) -> List[str]:
             # van de zojuist afgesloten chunk.
 
             # Bepaal de overlap zinnen
+
             overlap_sentences = current_sentences_in_chunk[-OVERLAP_SENTENCE_COUNT:]
 
             # Start de nieuwe chunk met de overlappende zinnen plus de zin die niet paste
@@ -59,11 +60,11 @@ def chunk_text(text: str) -> List[str]:
                 current_sentences_in_chunk = [sentence]
             else:
                 # Normale situatie: voeg de zin die niet paste toe aan de overlappende zinnen
-                current_chunk += sentence_with_space
+                current_chunk += " " + sentence
                 current_sentences_in_chunk = overlap_sentences + [sentence]
 
     # Vergeet de laatste chunk niet toe te voegen
-    if current_chunk.strip() and (not chunks or chunks[-1] != current_chunk.strip()):
+    if current_chunk.strip():
         chunks.append(current_chunk.strip())
 
     print(f"[LOG: CHUNKER] Chunking voltooid. Aantal chunks: {len(chunks)}.")
@@ -73,24 +74,23 @@ def chunk_text(text: str) -> List[str]:
 
 def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
     """
-    Leest de content van een PDF, extraheert de tekst en splitst deze in chunks.
-    """
+        Leest de content van een PDF, extraheert de tekst en splitst deze in chunks.
+        """
     print(f"[LOG] Start verwerking van PDF: {filename}")
 
     # Gebruik io.BytesIO om de binaire data als een 'file' te behandelen
-    pdf_file_object = io.BytesIO(file_content)
-    pdf_reader = pypdf.PdfReader(pdf_file_object)
+    pdf_file = io.BytesIO(file_content)
+    reader = pypdf.PdfReader(pdf_file)
 
     full_text = ""
-    for page_num in range(len(pdf_reader.pages)):
-        page = pdf_reader.pages[page_num]
+    for page in reader.pages:
         text = page.extract_text()
+        # Voeg de tekst toe met een scheidingsteken tussen pagina's
         if text:
-            # Voeg de tekst toe met een scheidingsteken tussen pagina's
             full_text += f"\n\n{text}"
 
-            # Ruim overtollige witruimtes op
-    full_text = re.sub(r'\s+', ' ', full_text).strip()
+    # Ruim overtollige witruimtes op
+    full_text = re.sub(r"\s+", " ", full_text).strip()
 
     if not full_text:
         print("[WAARSCHUWING] Geen leesbare tekst gevonden in de PDF.")
@@ -102,9 +102,7 @@ def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
     # Maak de gestructureerde data
     structured_chunks = []
     for i, chunk in enumerate(text_chunks):
-        metadata_header = f"DOCUMENT {filename} RULES:"
-        text_to_embed = f"search_document: {metadata_header} {chunk}"
-
+        text_to_embed = f"search_document: DOCUMENT {filename} RULES: {chunk}"
         structured_chunks.append({
             "source_filename": filename,
             "chunk_index": i + 1,
@@ -112,8 +110,7 @@ def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
             "text_to_embed": text_to_embed  # De geprefixte tekst voor de embedding
         })
 
-
-    #Logging / Debug
+        # Logging / Debug
     print(f"[LOG] PDF verwerking voltooid. Totaal aantal structured chunks: {len(structured_chunks)}")
 
     print("\n" + "=" * 50)

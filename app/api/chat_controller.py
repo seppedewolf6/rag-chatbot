@@ -1,32 +1,23 @@
-# app/app.py
-from fastapi import FastAPI, HTTPException, UploadFile, File
+# app/api/chat_controller.py
+from fastapi import APIRouter, HTTPException, UploadFile, File
 from fastapi.params import Depends
 from sqlalchemy.orm import Session
-from app.db import get_db, insert_knowledge_chunk
-from app.document_processor import process_pdf_for_rag
-from pydantic import BaseModel
-from app.rag import rag_query
-from app.model import generate_answer_gemini, embed_text
 
-app = FastAPI(title="Boardgame AI Chatbot")
+from app.api.dto.chat_request import ChatRequest
+from app.api.dto.chat_response import ChatResponse
 
+from app.infrastructure.database.sqlalchemy_repository import (
+    get_db,
+    insert_knowledge_chunk
+)
+from app.application.document_processing_service import process_pdf_for_rag
+from app.application.rag_service import rag_query
+from app.infrastructure.model.ollama_embedding import embed_text
+from app.infrastructure.model.gemini_llm import generate_answer_gemini
 
-class ChatRequest(BaseModel):
-    question: str
+router = APIRouter(prefix="", tags=["Chatbot"])
 
-
-class SourceItem(BaseModel):
-    id: int
-    source: str
-    content: str
-
-
-class ChatResponse(BaseModel):
-    answer: str
-    sources: list[SourceItem]
-
-
-@app.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     try:
         # RAG voor spelregels
@@ -42,10 +33,12 @@ def chat(req: ChatRequest):
 
         # Genereer het uiteindelijke antwoord met de opgehaalde context
         print(f"[LOG] Prompt naar model:\nVraag: {req.question}\nContext:\n{context_text}\n---")
+
         # lokaal model
         # answer = generate_answer(req.question, context)
         # Bestaande model met api call
         answer = generate_answer_gemini(req.question, context_text)
+
         return ChatResponse(
             answer=answer,
             sources=sources
@@ -54,21 +47,27 @@ def chat(req: ChatRequest):
     except (ConnectionError, ValueError) as e:
         # Vang fouten gerelateerd aan de LLM-verbinding of parsing
         print(f"Fout in LLM/Embedding operatie: {e}")
-        raise HTTPException(status_code=503,
-                            detail="De AI-service (Ollama) is momenteel niet bereikbaar of heeft een fout geretourneerd.")
+        raise HTTPException(
+            status_code=503,
+            detail="De AI-service is tijdelijk niet beschikbaar."
+        )
+
     except Exception as e:
         # Vang alle andere onverwachte fouten
         print(f"Onverwachte serverfout: {e}")
-        raise HTTPException(status_code=500,
-                            detail="Er is een onverwachte interne fout opgetreden tijdens het verwerken van uw verzoek.")
-
+        raise HTTPException(
+            status_code=500,
+            detail="Onverwachte interne fout."
+        )
 
 # Nieuw endpoint om documenten te uploaden en te verwerken
-@app.post("/upload-document")
-async def upload_document(file: UploadFile = File(...),
-                          db: Session = Depends(get_db)):
+@router.post("/upload-document")
+async def upload_document(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
     if not file.filename.lower().endswith('.pdf'):
-        raise HTTPException(status_code=400, detail="Alleen PDF-bestanden zijn toegestaan.")
+        raise HTTPException(status_code=400, detail="Alleen PDF-bestanden toegestaan.")
 
     try:
         # Lees de binaire inhoud van het geüploade bestand
@@ -79,34 +78,34 @@ async def upload_document(file: UploadFile = File(...),
         chunks_to_process = process_pdf_for_rag(file_content, filename)
 
         if not chunks_to_process:
-            raise HTTPException(status_code=422, detail="Kon geen leesbare tekst uit het PDF-bestand extraheren.")
-        print(f"[LOG] Verwerking succesvol. {len(chunks_to_process)} chunks gegenereerd. Start Embedding & Opslag...")
+            raise HTTPException(
+                status_code=422,
+                detail="Kon geen tekst extraheren uit PDF."
+            )
+
+        print(f"[LOG] {len(chunks_to_process)} chunks gegenereerd. Start embedding...")
 
         # Embedden en opslaan in de database
         total_stored = 0
         for chunk_data in chunks_to_process:
-            text_to_embed = chunk_data['text_to_embed']
 
             # Genereer de embedding vector
-            vector_list = embed_text(text_to_embed)
+            vector_list = embed_text(chunk_data["text_to_embed"])
 
             # Sla de data op in de database via de abstracte functie
             insert_knowledge_chunk(db, chunk_data, vector_list)
-
             total_stored += 1
 
         db.commit()
-        print(f"[LOG] Alle {total_stored} chunks succesvol geëmbed en opgeslagen in de database.")
 
         # Retourneren van de chunks als bevestiging van verwerking
         return {
-            "message": "Bestand succesvol verwerkt en klaar om geëmbed en opgeslagen te worden.",
+            "message": "PDF verwerkt en chunks opgeslagen.",
             "filename": filename,
             "total_chunks": len(chunks_to_process)
         }
 
-
     except Exception as e:
         db.rollback()
-        print(f"[FOUT] Fout bij document upload en verwerking: {e}")
-        raise HTTPException(status_code=500, detail=f"Interne fout tijdens verwerking: {str(e)}")
+        print(f"[FOUT] Documentverwerking mislukte: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
