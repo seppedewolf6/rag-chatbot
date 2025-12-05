@@ -1,6 +1,6 @@
 # app/application/rag_service.py
 import numpy as np
-from app.infrastructure.model.ollama_embedding import embed_text
+from app.application.ollama_embedding import embed_text
 from app.infrastructure.database.sqlalchemy_repository import get_context
 
 def cosine(a, b):
