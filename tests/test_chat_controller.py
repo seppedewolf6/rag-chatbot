@@ -1,3 +1,4 @@
+import io
 import pytest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
@@ -31,7 +32,41 @@ def mock_generate_answer():
     with patch("app.api.chat_controller.generate_answer_gemini") as p:
         yield p # en automatisch wordt opgeruimd (teardown) nadat de test voltooid is.
 
+@pytest.fixture
+def mock_chunks():
+    # Mock van de chunks die uit een PDF gehaald zouden worden
+    return [
+        {"text_to_embed": "Dit is een stukje tekst uit de PDF."},
+        {"text_to_embed": "Nog een stukje tekst."}
+    ]
 
+
+@pytest.fixture
+def mock_process_pdf_for_rag(mock_chunks):
+    with patch("app.api.chat_controller.process_pdf_for_rag") as p:
+        p.return_value = mock_chunks
+        yield p
+
+
+@pytest.fixture
+def mock_embed_text():
+    with patch("app.api.chat_controller.embed_text") as p:
+        p.return_value = [0.1, 0.2, 0.3]  # Dummy embedding
+        yield p
+
+
+@pytest.fixture
+def mock_insert_knowledge_chunk():
+    with patch("app.api.chat_controller.insert_knowledge_chunk") as p:
+        yield p
+
+@pytest.fixture
+def mock_process_pdf_for_rag():
+    # Patch de functie op de plek waar hij geïmporteerd wordt in chat_controller
+    with patch("app.api.chat_controller.process_pdf_for_rag") as mock_func:
+        yield mock_func
+
+""" ========== TESTS VOOR /chat ENDPOINT ========== """
 
 def test_chat_happy_path_returns_answer_and_sources(mock_rag_result):
     payload = {"question": "Hoe beweegt de koning?"}
@@ -156,3 +191,64 @@ def test_chat_returns_422_when_invalid_request_body():
         for error in data["detail"]
     )
 
+""" ========== TESTS VOOR /upload-document ENDPOINT ========== """
+
+def test_upload_document_happy_path(
+    mock_process_pdf_for_rag,
+    mock_embed_text,
+    mock_insert_knowledge_chunk
+):
+    # Maak een fake PDF-bestand
+    file_content = b"%PDF-1.4 fake content"
+    files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
+
+    response = client.post("/upload-document", files=files)
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["filename"] == "test.pdf"
+    assert data["total_chunks"] == 2
+    assert "PDF verwerkt en chunks opgeslagen." in data["message"]
+
+    mock_process_pdf_for_rag.assert_called_once()
+    assert mock_embed_text.call_count == 2
+    assert mock_insert_knowledge_chunk.call_count == 2
+
+
+def test_upload_document_non_pdf_file():
+    files = {"file": ("test.txt", io.BytesIO(b"Hello"), "text/plain")}
+
+    response = client.post("/upload-document", files=files)
+    assert response.status_code == 400
+    data = response.json()
+    assert data["detail"] == "Alleen PDF-bestanden toegestaan."
+
+
+def test_upload_document_no_text_extracted(mock_process_pdf_for_rag):
+    # Simuleer dat PDF parsing geen tekst oplevert
+    mock_process_pdf_for_rag.return_value = []
+
+    file_content = b"%PDF-1.4 fake content"
+    files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
+
+    response = client.post("/upload-document", files=files)
+    assert response.status_code == 422
+    data = response.json()
+    assert data["detail"] == "Kon geen tekst extraheren uit PDF."
+
+
+def test_upload_document_exception_rolled_back(
+    mock_process_pdf_for_rag,
+    mock_embed_text,
+    mock_insert_knowledge_chunk
+):
+    # Simuleer een fout tijdens insert
+    mock_insert_knowledge_chunk.side_effect = Exception("DB fout")
+
+    file_content = b"%PDF-1.4 fake content"
+    files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
+
+    response = client.post("/upload-document", files=files)
+    assert response.status_code == 500
+    data = response.json()
+    assert "DB fout" in data["detail"]
