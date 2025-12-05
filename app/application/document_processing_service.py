@@ -4,6 +4,8 @@ import io
 import re
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+from app.infrastructure.model.gemini_llm import create_meta_data
+
 # Definiëren van een standaard chunk-grootte
 CHUNK_SIZE = 1000
 # Nieuwe parameter: hoeveel chars van de vorige chunk moeten overlappen in de volgende.
@@ -111,16 +113,23 @@ def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
     pdf_reader = pypdf.PdfReader(pdf_file_object)
 
     full_text = ""
+    first_page_text = ""
+
     for page_num in range(len(pdf_reader.pages)):
         page = pdf_reader.pages[page_num]
-        text = page.extract_text()
+        text = page.extract_text(extraction_mode="layout")
         if text:
             # Voeg de tekst toe met een scheidingsteken tussen pagina's
             full_text += f"\n\n{text}"
 
+            if page_num == 0:
+                first_page_text = text.strip()
+
+            print(f"[LOG] Full text from pdf {full_text}")
+
     # STAP 2: Opschoning van horizontale witruimte
     # Vervang meerdere SPATIES of TABS door één spatie, maar laat de \n (newlines) MET RUST!
-    full_text = re.sub(r'[ \t]+', ' ', full_text)
+    #full_text = re.sub(r'[ \t]+', ' ', full_text)
 
     # STAP 3: Verwijder overtollige newlines
     # Zorgt dat er maximaal \n\n overblijft.
@@ -130,19 +139,24 @@ def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
         print("[WAARSCHUWING] Geen leesbare tekst gevonden in de PDF.")
         return []
 
+    print(f"[LOG] Full text after cleaning: {full_text}")
+
     # Deel de volledige tekst op in chunks
     text_chunks = chunk_text_langchain(full_text)
+
+    metadata = create_meta_data(first_page_text)
+    print(f"[LOG] Metadata van gemini: {metadata}")
 
     # Maak de gestructureerde data
     structured_chunks = []
     for i, chunk in enumerate(text_chunks):
-        metadata_header = f"DOCUMENT {filename} CONTEXT:"
-        #text_to_embed = f"search_document: {chunk}"
-        text_to_embed = f"search_document: {metadata_header} + {chunk}"
+
+        text_to_embed = f"search_document: {chunk}"
 
         structured_chunks.append({
-            "source_filename": filename,
             "chunk_index": i + 1,
+            "source_filename": filename,
+            "meta_data": metadata,
             "content": chunk,  # De originele chunk
             "text_to_embed": text_to_embed  # De geprefixte tekst voor de embedding
         })

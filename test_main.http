@@ -38,4 +38,28 @@ Content-Type: application/json
   "question": "Can you tell me about the security?"
 }
 
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "What can the knight do in chess?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "In which games does the term pawn appear?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "What are the similarities in rules between chess en checkers?"
+}
+
 
