@@ -42,6 +42,7 @@ def create_meta_data(firstpage: str):
     
     Vraag: Wat is het korte onderwerp of de titel van dit document? 
     Beperk je antwoord tot maximaal 5 woorden. Geef alleen het onderwerp, geen uitleg.
+    Als de teamnummer aanwezig is, dan geef je die ook mee met de antwoord.
     """
 
     response = gemini_client.models.generate_content(

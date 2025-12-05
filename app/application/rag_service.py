@@ -2,7 +2,7 @@
 import numpy as np
 from app.application.ollama_embedding import embed_text
 from app.infrastructure.database.sqlalchemy_repository import get_context
-from app.infrastructure.model.reranker import reranker_instance
+from app.application.reranker import reranker_instance
 
 TOP_K_GROVE = 10
 TOP_K_FINAAL = 3
