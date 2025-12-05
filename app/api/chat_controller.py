@@ -12,8 +12,8 @@ from app.infrastructure.database.sqlalchemy_repository import (
 )
 from app.application.document_processing_service import process_pdf_for_rag
 from app.application.rag_service import rag_query
-from app.infrastructure.model.ollama_embedding import embed_text
-from app.infrastructure.model.gemini_llm import generate_answer_gemini
+from app.application.ollama_embedding import embed_text
+from app.application.gemini_llm import generate_answer_gemini
 
 router = APIRouter(prefix="", tags=["Chatbot"])
 
@@ -89,8 +89,10 @@ async def upload_document(
         total_stored = 0
         for chunk_data in chunks_to_process:
 
+            formated_chunk = f"Metadata: {chunk_data['meta_data']}\nContent: {chunk_data['content']}"
+
             # Genereer de embedding vector
-            vector_list = embed_text(chunk_data["text_to_embed"])
+            vector_list = embed_text(formated_chunk)
 
             # Sla de data op in de database via de abstracte functie
             insert_knowledge_chunk(db, chunk_data, vector_list)
