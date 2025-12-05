@@ -6,6 +6,20 @@ stages:
 variables:
   DOCKER_TLS_CERTDIR: "/certs"
 
+# --- FASE 1: TESTEN ---
+run_tests:
+  stage: test
+  script:
+    - echo "Installing dependencies..."
+    - pip install -r requirements.txt
+    - pip install -r requirements-test.txt
+    - echo "Running tests..."
+    - pytest
+  only:
+    - merge_requests
+    - main
+
+# --- FASE 2: BOUWEN & PUBLICEREN ---
 build_image:
   stage: build
   services:
