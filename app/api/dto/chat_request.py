@@ -3,3 +3,5 @@ from pydantic import BaseModel
 
 class ChatRequest(BaseModel):
     question: str
+    team_number: int
+    game_name: str | None = None
