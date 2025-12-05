@@ -4,7 +4,7 @@ import io
 import re
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from app.infrastructure.model.gemini_llm import create_meta_data
+from app.application.gemini_llm import create_meta_data
 
 # Definiëren van een standaard chunk-grootte
 CHUNK_SIZE = 1000
