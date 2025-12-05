@@ -89,8 +89,10 @@ async def upload_document(
         total_stored = 0
         for chunk_data in chunks_to_process:
 
+            formated_chunk = f"Metadata: {chunk_data['meta_data']}\nContent: {chunk_data['content']}"
+
             # Genereer de embedding vector
-            vector_list = embed_text(chunk_data["text_to_embed"])
+            vector_list = embed_text(formated_chunk)
 
             # Sla de data op in de database via de abstracte functie
             insert_knowledge_chunk(db, chunk_data, vector_list)

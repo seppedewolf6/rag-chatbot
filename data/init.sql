@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS knowledge
     id        SERIAL PRIMARY KEY,
     source    VARCHAR(255),  -- <-- NIEUWE KOLOM TOEGEVOEGD
     content   TEXT,
+    metadata  TEXT,
     embedding FLOAT8[]
 );
 
