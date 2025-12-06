@@ -20,8 +20,10 @@ router = APIRouter(prefix="", tags=["Chatbot"])
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     try:
+        print(f"[TEST] Game_name: {req.game_name}")
         # RAG voor spelregels
-        rag_result = rag_query(req.question)
+        rag_result = rag_query(req.question, req.game_name, req.team_number)
+        print(f"[TEST] rag_result: {rag_result}")
         context_text = rag_result["context_text"]
         sources = rag_result["sources"]
 
