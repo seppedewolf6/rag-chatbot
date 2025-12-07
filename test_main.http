@@ -80,6 +80,17 @@ Content-Type: application/json
 }
 
 ###
+# @timeout 300000ms
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "What are the rules of the game chess?",
+  "team_number": 1
+}
+
+###
+# @timeout 300000ms
 POST http://localhost:8000/chat
 Content-Type: application/json
 
@@ -89,5 +100,13 @@ Content-Type: application/json
   "game_name": "GO"
 }
 
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Can you tell me about the security?",
+  "team_number": 1
+}
 
 
