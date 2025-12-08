@@ -1,4 +1,4 @@
-# app/rag.py
+# app/application/rag.py
 import numpy as np
 from app.application.ollama_embedding import embed_text
 from app.infrastructure.database.sqlalchemy_repository import get_context
