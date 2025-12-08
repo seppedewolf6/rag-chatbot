@@ -16,21 +16,54 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def get_context():
+def get_context(team_number: int, game_name: str | None = None):
+    """
+       Haalt relevante context op uit de database met filtering op team en optionele filtering op game naam.
+       """
+    # Basis SQL-query
+    sql_query = "SELECT id, source, content, metadata, embedding FROM knowledge"
+
+    # WHERE-clausules en parameters
+    where_clauses = []
+    params = {}
+
+    # 1. Filtering op team nummer (case-insensitive)
+    team_filter = f"team {team_number}"  # lowercase voor consistentie
+    where_clauses.append("LOWER(metadata) LIKE LOWER(:team_filter)")
+    params['team_filter'] = f"% – {team_filter}%"
+
+    # 2. Optionele filtering op game naam (case-insensitive)
+    clean_game_name = game_name.strip().lower() if game_name else None
+    if clean_game_name:
+        where_clauses.append("LOWER(metadata) LIKE LOWER(:game_filter)")
+        params['game_filter'] = f"%{clean_game_name}% – %"
+
+    # 3. Voeg de WHERE-clausules samen
+    if where_clauses:
+        sql_query += " WHERE " + " AND ".join(where_clauses)
+
+    # Logging
+    print(f"[LOG] SQL-Query: {sql_query}")
+    print(f"[LOG] Parameters: {params}")
+
+    # 4. Voer de query uit
     with engine.connect() as conn:
         result = conn.execute(
-            text("SELECT id, source, content, embedding FROM knowledge")
+            text(sql_query),
+            params
         )
         rows = result.fetchall()
-        return [
-            {
-                "id": row[0],
-                "source": row[1],
-                "content": row[2],
-                "embedding": row[3],
-            }
-            for row in rows
-        ]
+
+    return [
+        {
+            "id": row[0],
+            "source": row[1],
+            "content": row[2],
+            "metadata": row[3],
+            "embedding": row[4],
+        }
+        for row in rows
+    ]
 
 
 def insert_knowledge_chunk(db: Session, chunk_data: Dict, vector_list: List[float]):

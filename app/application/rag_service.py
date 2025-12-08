@@ -2,7 +2,7 @@
 import numpy as np
 from app.application.ollama_embedding import embed_text
 from app.infrastructure.database.sqlalchemy_repository import get_context
-from app.infrastructure.model.reranker import reranker_instance
+from app.application.reranker import reranker_instance
 
 TOP_K_GROVE = 10
 TOP_K_FINAAL = 3
@@ -14,8 +14,10 @@ def cosine(a, b):
    a, b = np.array(a), np.array(b)
    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
 
-def rag_query(question):
-   contextdb = get_context()
+def rag_query(question, game_name, team_number):
+   contextdb = get_context(team_number, game_name)
+
+   print(f"[TEST] after get_context in rag_query: {contextdb}")
 
    search_query_text = f"search_query: {question}"
    question_emb = embed_text(search_query_text)

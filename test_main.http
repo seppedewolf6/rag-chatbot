@@ -62,4 +62,32 @@ Content-Type: application/json
   "question": "What are the similarities in rules between chess en checkers?"
 }
 
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "What are the rules of chess made by team 1?"
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "What are the rules of the game chess?",
+  "team_number": 7
+}
+
+###
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "What are the rules of this game?",
+  "team_number": 1,
+  "game_name": "GO"
+}
+
+
 
