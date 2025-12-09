@@ -1,11 +1,11 @@
 # app/api/chat_controller.py
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi.params import Depends
 from sqlalchemy.orm import Session
 
 from app.api.dto.chat_request import ChatRequest
 from app.api.dto.chat_response import ChatResponse
-from app.application.prompt_analyzer import extract_game_name_from_question
+from app.application.text_analyzer import extract_game_name_from_question
 
 from app.infrastructure.database.sqlalchemy_repository import (
     get_db,
@@ -45,9 +45,9 @@ def chat(req: ChatRequest):
         print(f"[LOG] Prompt naar model:\nVraag: {req.question}\nContext:\n{context_text}\n---")
 
         # lokaal model
-        #generated_answer = answer(req.question, context_text)
+        generated_answer = answer(req.question, context_text)
         # Bestaande model met api call
-        generated_answer = generate_answer_gemini(req.question, context_text)
+        #generated_answer = generate_answer_gemini(req.question, context_text)
 
         return ChatResponse(
             answer=generated_answer,

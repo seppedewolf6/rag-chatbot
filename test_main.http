@@ -3,78 +3,6 @@ POST http://localhost:8000/chat
 Content-Type: application/json
 
 {
-  "question": "What are the rules of the game chess?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
-  "question": "What are the rules of the game checkers?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
-  "question": "Can you tell me something about the platform?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
-  "question": "Can you tell me how you can login?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
-  "question": "Can you tell me about the security?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
-  "question": "What can the knight do in chess?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
-  "question": "In which games does the term pawn appear?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
-  "question": "What are the similarities in rules between chess en checkers?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
-  "question": "What are the rules of chess made by team 1?"
-}
-
-###
-POST http://localhost:8000/chat
-Content-Type: application/json
-
-{
   "question": "What are the rules of the game chess?",
   "team_number": 7
 }
@@ -101,6 +29,7 @@ Content-Type: application/json
 }
 
 ###
+# @timeout 300000ms
 POST http://localhost:8000/chat
 Content-Type: application/json
 
@@ -109,4 +38,25 @@ Content-Type: application/json
   "team_number": 1
 }
 
+###
+# @timeout 300000ms
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "Can you tell me something about the account on the platform?",
+  "team_number": 6
+}
+
+
+###
+# @timeout 300000ms
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "How do you play this game?",
+  "team_number": 11,
+  "game_name": "Reversi"
+}
 

@@ -26,7 +26,7 @@ def generate_answer_gemini(question: str, context: str) -> str:
     """
 
     response = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",  # Een snel en capabel model voor deze taak
+        model="gemma-3-4b-it",
         contents=prompt
     )
 
@@ -40,14 +40,17 @@ def create_meta_data(firstpage: str):
     
     {firstpage}
     
-    Question: What is the short topic or title of this document? 
+    Question: What is the title of this document? 
     Provide only the topic, no explanation.
-    If the team number is present, include it in the answer. 
-    If the text is about a platform, then include the word "general" in the answer.
+    If the team number is present, include it in the answer.
+    If the document is about the platform, then you must include the word "general" in the answer.
+    
+    Output format:
+    <Title> or <Title> (general)
     """
 
     response = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",  # Een snel en capabel model voor deze taak
+        model="gemma-3-4b-it",
         contents=prompt
     )
 

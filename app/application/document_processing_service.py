@@ -4,75 +4,13 @@ import io
 import re
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from app.application.gemini_llm import create_meta_data
+from app.application.ollama_llm import create_meta_data
+from app.application.text_analyzer import extract_title_and_intro
 
 # Definiëren van een standaard chunk-grootte
 CHUNK_SIZE = 1000
 # Nieuwe parameter: hoeveel chars van de vorige chunk moeten overlappen in de volgende.
 CHUNK_OVERLAP = 200
-
-
-
-# def chunk_text(text: str) -> List[str]:
-#
-#     # Splitst de volledige tekst van een document op in chunks met overlap van zinnen
-#
-#     # Gebruik regex om te splitsen op sentence-ending interpunctie gevolgd door witruimte.
-#     sentences = re.split(r'(?<=[.!?])\s+', text)
-#     sentences = [s.strip() for s in sentences if s.strip()]  # Opschonen van lege strings
-#
-#     chunks = []
-#     current_chunk = ""
-#
-#     print(f"[LOG: CHUNKER] Totale tekstlengte: {len(text)} karakters.")
-#     print(
-#         f"[LOG: CHUNKER] Chunk grootte: {CHUNK_SIZE}. Gebruikt semantische overlap ({OVERLAP_SENTENCE_COUNT} zinnen).")
-#
-#     # Houdt bij welke zinnen in de huidige chunk zitten
-#     current_sentences_in_chunk = []
-#
-#     for sentence in sentences:
-#
-#         # Voeg een spatie toe voor lengteberekening, tenzij het de eerste zin is
-#         sentence_with_space = sentence + " "
-#
-#         if len(current_chunk) + len(sentence_with_space) < CHUNK_SIZE:
-#             # De zin past, voeg hem toe
-#             current_chunk += sentence_with_space
-#             current_sentences_in_chunk.append(sentence)
-#         else:
-#             # De zin past niet, sluit de huidige chunk af
-#             if current_chunk:
-#                 chunks.append(current_chunk.strip())
-#
-#             # De nieuwe chunk begint met de laatste OVERLAP_SENTENCE_COUNT zinnen
-#             # van de zojuist afgesloten chunk.
-#
-#             # Bepaal de overlap zinnen
-#             overlap_sentences = current_sentences_in_chunk[-OVERLAP_SENTENCE_COUNT:]
-#
-#             # Start de nieuwe chunk met de overlappende zinnen plus de zin die niet paste
-#             current_chunk = " ".join(overlap_sentences)
-#
-#             # Zorg ervoor dat de nieuwe chunk begint met de zin die niet paste
-#             # We moeten controleren of de overlap_sentences + de nieuwe zin de limiet niet overschrijden
-#             if len(current_chunk) + len(sentence_with_space) >= CHUNK_SIZE:
-#                 # Als zelfs de overlap + de nieuwe zin te groot is, voegen we de overlap toe als een aparte chunk
-#                 # en starten we de volgende chunk puur met de nieuwe zin.
-#                 current_chunk = sentence_with_space
-#                 current_sentences_in_chunk = [sentence]
-#             else:
-#                 # Normale situatie: voeg de zin die niet paste toe aan de overlappende zinnen
-#                 current_chunk += sentence_with_space
-#                 current_sentences_in_chunk = overlap_sentences + [sentence]
-#
-#     # Vergeet de laatste chunk niet toe te voegen
-#     if current_chunk.strip() and (not chunks or chunks[-1] != current_chunk.strip()):
-#         chunks.append(current_chunk.strip())
-#
-#     print(f"[LOG: CHUNKER] Chunking voltooid. Aantal chunks: {len(chunks)}.")
-#
-#     return chunks
 
 def chunk_text_langchain(text: str) -> List[str]:
     """
@@ -127,11 +65,11 @@ def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
 
             print(f"[LOG] Full text from pdf {full_text}")
 
-    # STAP 2: Opschoning van horizontale witruimte
-    # Vervang meerdere SPATIES of TABS door één spatie, maar laat de \n (newlines) MET RUST!
-    #full_text = re.sub(r'[ \t]+', ' ', full_text)
+    #Stuur enkel de titel en intro
+    start_section_first_page = extract_title_and_intro(first_page_text)
+    print(f"[LOG] First part of first page text from pdf {start_section_first_page}")
 
-    # STAP 3: Verwijder overtollige newlines
+    # Verwijder overtollige newlines
     # Zorgt dat er maximaal \n\n overblijft.
     full_text = re.sub(r'\n\s*\n', '\n\n', full_text).strip()
 
@@ -144,8 +82,8 @@ def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
     # Deel de volledige tekst op in chunks
     text_chunks = chunk_text_langchain(full_text)
 
-    metadata = create_meta_data(first_page_text)
-    print(f"[LOG] Metadata van gemini: {metadata}")
+    metadata = create_meta_data(start_section_first_page)
+    print(f"[LOG] Metadata van LLM: {metadata}")
 
     # Maak de gestructureerde data
     structured_chunks = []

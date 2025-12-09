@@ -7,6 +7,7 @@ class GameName(Enum):
     NIM = "nim"
     TICTACTOE = "tictactoe"
     CONNECTFOUR = "connectfour"
+    REVERSI = "reversi"
 
     @classmethod
     def get_all_keywords(cls) -> list[str]:
