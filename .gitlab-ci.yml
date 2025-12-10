@@ -22,11 +22,11 @@ build_image:
   services:
     - docker:24.0.5-dind
   variables:
-    DOCKER_TLS_CERTDIR: ""  # belangrijk voor compatibiliteit met dind
+    DOCKER_TLS_CERTDIR: ""
   before_script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
   script:
     - docker build -t $CI_REGISTRY_IMAGE:latest .
     - docker push $CI_REGISTRY_IMAGE:latest
   rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+    - if: '$CI_COMMIT_BRANCH == "main"'
