@@ -1,6 +1,7 @@
 image: docker:24.0.5
 
 stages:
+  - test
   - build
 
 variables:
