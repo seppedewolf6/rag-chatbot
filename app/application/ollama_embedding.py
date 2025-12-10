@@ -1,4 +1,5 @@
-# app/infrastructure/model/ollama_embedding.py
+# app/application/ollama_embedding.py
+
 import requests
 
 OLLAMA_URL = "http://ollama:11434"
