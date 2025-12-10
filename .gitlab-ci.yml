@@ -19,6 +19,7 @@ run_tests:
   only:
     - merge_requests
     - main
+    - branches
 
 # --- FASE 2: BOUWEN & PUBLICEREN ---
 build_image:
@@ -35,3 +36,4 @@ build_image:
     - docker push $CI_REGISTRY_IMAGE:latest
   only:
     - main
+    - branches
