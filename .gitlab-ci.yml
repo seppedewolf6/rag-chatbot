@@ -9,12 +9,12 @@ variables:
 
 # --- FASE 1: TESTEN ---
 run_tests:
+  image: python:3.11-slim
   stage: test
   script:
-    - echo "Installing dependencies..."
+    - pip install --upgrade pip
     - pip install -r requirements.txt
     - pip install -r requirements-test.txt
-    - echo "Running tests..."
     - pytest
   only:
     - merge_requests
