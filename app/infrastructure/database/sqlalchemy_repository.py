@@ -30,13 +30,16 @@ def get_context(team_number: int, game_name: str | None = None):
     # 1. Filtering op team nummer (case-insensitive)
     team_filter = f"team {team_number}"  # lowercase voor consistentie
     where_clauses.append("LOWER(metadata) LIKE LOWER(:team_filter)")
-    params['team_filter'] = f"% – {team_filter}%"
+    params['team_filter'] = f"%{team_filter}%"
 
     # 2. Optionele filtering op game naam (case-insensitive)
     clean_game_name = game_name.strip().lower() if game_name else None
     if clean_game_name:
         where_clauses.append("LOWER(metadata) LIKE LOWER(:game_filter)")
-        params['game_filter'] = f"%{clean_game_name}% – %"
+        params['game_filter'] = f"%{clean_game_name}%"
+    else:
+        where_clauses.append("LOWER(metadata) LIKE LOWER(:general_filter)")
+        params['general_filter'] = f"%general%"
 
     # 3. Voeg de WHERE-clausules samen
     if where_clauses:
