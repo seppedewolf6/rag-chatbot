@@ -1,4 +1,4 @@
-# app/infrastructure/model/gemini_llm.py
+# app/application/gemini_llm.py
 import google.genai as genai
 from dotenv import load_dotenv
 import os
