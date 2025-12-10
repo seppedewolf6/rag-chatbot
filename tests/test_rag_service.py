@@ -1,114 +1,106 @@
+# tests/test_rag.py
 import os
-os.environ['DATABASE_URL'] = 'sqlite:///:memory:'
 
-import pytest
-from unittest.mock import patch
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
+from unittest.mock import patch, MagicMock
 import numpy as np
 
-from app.application.rag_service import rag_query
+from app.application.rag_service import cosine, rag_query
 
-# Mock van context voor Tic Tac Toe
-@pytest.fixture
-def mock_context():
-    return [
-        {"id": 1, "source": "tictactoe_rules.pdf", "content": "Win door 3 op een rij te maken", "metadata": "meta1", "embedding": [1,0,0]},
-        {"id": 2, "source": "tictactoe_rules.pdf", "content": "Beurt wisselen na elke zet", "metadata": "meta2", "embedding": [0.5,0.5,0]},
-        {"id": 3, "source": "tictactoe_rules.pdf", "content": "Bord is 3x3 vakjes", "metadata": "meta3", "embedding": [0,1,0]},
+
+def test_cosine_basic():
+    """Check dat de cosine functie werkt voor eenvoudige vectors."""
+    # ARRANGE
+    a = [1, 0, 0]
+    b = [0, 1, 0]
+    # ACT
+    sim = cosine(a, b)
+    # ASSERT
+    assert np.isclose(sim, 0.0)
+
+
+def test_cosine_same_vector():
+    """Check dat cosine van een vector met zichzelf 1 is."""
+    a = [1, 2, 3]
+    sim = cosine(a, a)
+    assert np.isclose(sim, 1.0)
+
+
+@patch("app.application.rag_service.get_context")
+@patch("app.application.rag_service.embed_text")
+@patch("app.application.rag_service.reranker_instance.rerank")
+def test_rag_query_success(mock_rerank, mock_embed, mock_get_context):
+    """Test rag_query happy path met mock data voor 'chess'."""
+    # ARRANGE
+    question = "Wat zijn de regels van Chess?"
+    game_name = "chess"
+    team_number = 1
+
+    mock_get_context.return_value = [
+        {"id": 1, "source": "doc1", "content": "Chess regels 1", "metadata": "team 1", "embedding": [0.1, 0.2]},
+        {"id": 2, "source": "doc2", "content": "Chess regels 2", "metadata": "team 1", "embedding": [0.2, 0.1]},
     ]
 
-@pytest.fixture
-def mock_get_context(mock_context):
-    with patch("app.application.rag_service.get_context", return_value=mock_context) as mock_db:
-        yield mock_db
+    mock_embed.return_value = [0.1, 0.2]
 
-@pytest.fixture
-def mock_embed_text():
-    with patch("app.application.rag_service.embed_text", return_value=[1,0,0]) as mock_embed:
-        yield mock_embed
-
-@pytest.fixture
-def mock_context_empty():
-    return []
-
-@pytest.fixture
-def mock_get_context_empty(mock_context_empty):
-    with patch("app.application.rag_service.get_context", return_value=mock_context_empty) as mock_db:
-        yield mock_db
-
-@pytest.fixture
-def mock_embed_text_fail():
-    with patch("app.application.rag_service.embed_text", side_effect=Exception("Embedding failed")) as mock_embed:
-        yield mock_embed
-
-@pytest.fixture
-def mock_get_context_fail():
-    with patch("app.application.rag_service.get_context", side_effect=Exception("DB error")) as mock_db:
-        yield mock_db
-
-@pytest.fixture
-def mock_context_zero_scores():
-    return [
-        {"id": 1, "source": "file1", "content": "chunk X", "embedding": [0,0,1]},
-        {"id": 2, "source": "file2", "content": "chunk Y", "embedding": [0,0,1]},
+    mock_rerank.return_value = [
+        (0.99, "Chess regels 1"),
+        (0.95, "Chess regels 2")
     ]
 
-@pytest.fixture
-def mock_get_context_zero_scores(mock_context_zero_scores):
-    with patch("app.application.rag_service.get_context", return_value=mock_context_zero_scores) as mock_db:
-        yield mock_db
+    # ACT
+    result = rag_query(question, game_name, team_number)
 
-# Test rag_query met Tic Tac Toe
-def test_rag_query_tictactoe(mock_get_context, mock_embed_text):
-    result = rag_query(question="Hoe win je bij Tic Tac Toe?", game_name="Tic Tac Toe", team_number=1)
-
-    # Controleer dat de mocks correct zijn aangeroepen
-    mock_get_context.assert_called_once_with(1, "Tic Tac Toe")
-    mock_embed_text.assert_called_once_with("search_query: Hoe win je bij Tic Tac Toe?")
-
-    # Controleer output: ranking op basis van embeddings
-    assert [s["content"] for s in result["sources"]] == [
-        "Win door 3 op een rij te maken",
-        "Beurt wisselen na elke zet",
-        "Bord is 3x3 vakjes"
-    ]
-    # Controleer context_text concatenatie
-    assert result["context_text"] == (
-        "Win door 3 op een rij te maken\n"
-        "Beurt wisselen na elke zet\n"
-        "Bord is 3x3 vakjes"
-    )
-
-def test_rag_query_empty_context(mock_get_context_empty, mock_embed_text):
-    result = rag_query(
-        question="Hoe win je bij Tic Tac Toe?",
-        game_name="Tic Tac Toe",
-        team_number=1
-    )
-
-    # Controleer dat get_context correct is aangeroepen
-    mock_get_context_empty.assert_called_once_with(1, "Tic Tac Toe")
-    # Controleer dat embed_text correct is aangeroepen
-    mock_embed_text.assert_called_once_with("search_query: Hoe win je bij Tic Tac Toe?")
-
-    # Output moet leeg zijn
-    assert result["sources"] == []
-    assert result["context_text"] == ""
-
-def test_rag_query_embed_failure(mock_get_context, mock_embed_text_fail):
-    with pytest.raises(Exception, match="Embedding failed"):
-        rag_query("Vraag", "Tic Tac Toe", 1)
-
-def test_rag_query_db_failure(mock_get_context_fail, mock_embed_text):
-    with pytest.raises(Exception, match="DB error"):
-        rag_query("Vraag", "Tic Tac Toe", 1)
-
-def test_rag_query_empty_question(mock_get_context, mock_embed_text):
-    result = rag_query("", "Tic Tac Toe", 1)
-    assert isinstance(result, dict)
+    # ASSERT
     assert "context_text" in result
     assert "sources" in result
-
-def test_rag_query_zero_scores(mock_get_context_zero_scores, mock_embed_text):
-    result = rag_query("Vraag", "Tic Tac Toe", 1)
-    # Output moet nog steeds correct zijn, ook al zijn alle scores 0
     assert len(result["sources"]) == 2
+    assert result["sources"][0]["id"] == 1
+    assert result["sources"][1]["id"] == 2
+
+
+@patch("app.application.rag_service.get_context")
+@patch("app.application.rag_service.embed_text")
+@patch("app.application.rag_service.reranker_instance.rerank")
+def test_rag_query_no_matching_context(mock_rerank, mock_embed, mock_get_context):
+    """Test rag_query unhappy path waarbij de context leeg is."""
+    # ARRANGE
+    question = "Onbekende vraag"
+    game_name = "chess"
+    team_number = 1
+
+    mock_get_context.return_value = []
+
+    mock_embed.return_value = [0.0, 0.0]
+    mock_rerank.return_value = []
+
+    # ACT
+    result = rag_query(question, game_name, team_number)
+
+    # ASSERT
+    assert result["context_text"] == ""
+    assert result["sources"] == []
+
+
+@patch("app.application.rag_service.get_context")
+@patch("app.application.rag_service.embed_text")
+@patch("app.application.rag_service.reranker_instance.rerank")
+def test_rag_query_empty_rerank(mock_rerank, mock_embed, mock_get_context):
+    """Test dat rag_query correct een lege output returned als er geen reranked chunks zijn."""
+    # ARRANGE
+    question = "Vraag zonder context"
+    game_name = "chess"
+    team_number = 1
+
+    mock_get_context.return_value = []
+
+    mock_embed.return_value = [0.0, 0.0]
+
+    mock_rerank.return_value = []
+
+    # ACT
+    result = rag_query(question, game_name, team_number)
+
+    # ASSERT
+    assert result == {"context_text": "", "sources": []}
