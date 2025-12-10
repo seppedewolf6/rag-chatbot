@@ -6,48 +6,81 @@ from requests.exceptions import ConnectionError
 from app.application.ollama_llm import answer, create_meta_data
 
 
-def test_answer_success():
+# -------------------------------------------------------------------------
+# PATCH FIXTURES
+# -------------------------------------------------------------------------
+
+@pytest.fixture
+def mock_requests_post():
+    with patch("requests.post") as mock_post:
+        yield mock_post
+
+
+# -------------------------------------------------------------------------
+# ANSWER TESTS
+# -------------------------------------------------------------------------
+
+def test_answer_success(mock_requests_post):
     """Test dat answer correct de response teruggeeft."""
+    # ARRANGE
     question = "Wat zijn de regels van schaken?"
     context = "Schaken is een bordspel voor 2 spelers."
 
     mock_resp = MagicMock()
     mock_resp.json.return_value = {"response": "Dit zijn de regels van schaken."}
+    mock_requests_post.return_value = mock_resp
 
-    with patch("requests.post", return_value=mock_resp) as mock_post:
-        result = answer(question, context)
-        assert result == "Dit zijn de regels van schaken."
-        mock_post.assert_called_once()
-        called_json = mock_post.call_args[1]["json"]
-        assert question in called_json["prompt"]
-        assert context in called_json["prompt"]
+    # ACT
+    result = answer(question, context)
 
-def test_answer_connection_error():
+    # ASSERT
+    assert result == "Dit zijn de regels van schaken."
+    mock_requests_post.assert_called_once()
+    called_json = mock_requests_post.call_args[1]["json"]
+    assert question in called_json["prompt"]
+    assert context in called_json["prompt"]
+
+
+def test_answer_connection_error(mock_requests_post):
     """Test dat answer een ConnectionError doorgeeft."""
+    # ARRANGE
     question = "Vraag?"
     context = "Context..."
+    mock_requests_post.side_effect = ConnectionError("Server niet bereikbaar")
 
-    with patch("requests.post", side_effect=ConnectionError("Server niet bereikbaar")):
-        with pytest.raises(ConnectionError, match="Server niet bereikbaar"):
-            answer(question, context)
+    # ACT & ASSERT
+    with pytest.raises(ConnectionError, match="Server niet bereikbaar"):
+        answer(question, context)
 
-def test_create_meta_data_success():
+
+# -------------------------------------------------------------------------
+# CREATE_META_DATA TESTS
+# -------------------------------------------------------------------------
+
+def test_create_meta_data_success(mock_requests_post):
     """Test dat create_meta_data correct de response teruggeeft."""
+    # ARRANGE
     firstpage = "Titel van het document\nIntroductie tekst..."
     mock_resp = MagicMock()
     mock_resp.json.return_value = {"response": "Titel van het document"}
+    mock_requests_post.return_value = mock_resp
 
-    with patch("requests.post", return_value=mock_resp) as mock_post:
-        result = create_meta_data(firstpage)
-        assert result == "Titel van het document"
-        mock_post.assert_called_once()
-        called_json = mock_post.call_args[1]["json"]
-        assert firstpage in called_json["prompt"]
+    # ACT
+    result = create_meta_data(firstpage)
 
-def test_create_meta_data_connection_error():
+    # ASSERT
+    assert result == "Titel van het document"
+    mock_requests_post.assert_called_once()
+    called_json = mock_requests_post.call_args[1]["json"]
+    assert firstpage in called_json["prompt"]
+
+
+def test_create_meta_data_connection_error(mock_requests_post):
     """Test dat create_meta_data een ConnectionError doorgeeft."""
+    # ARRANGE
     firstpage = "Titel document"
+    mock_requests_post.side_effect = ConnectionError("Server niet bereikbaar")
 
-    with patch("requests.post", side_effect=ConnectionError("Server niet bereikbaar")):
-        with pytest.raises(ConnectionError, match="Server niet bereikbaar"):
-            create_meta_data(firstpage)
+    # ACT & ASSERT
+    with pytest.raises(ConnectionError, match="Server niet bereikbaar"):
+        create_meta_data(firstpage)

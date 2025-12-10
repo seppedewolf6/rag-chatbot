@@ -1,35 +1,70 @@
 # tests/test_rag.py
+
 import os
+import pytest
+import numpy as np
+from unittest.mock import patch, MagicMock
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
-from unittest.mock import patch, MagicMock
-import numpy as np
-
 from app.application.rag_service import cosine, rag_query
 
+
+# -------------------------------------------------------------------------
+# PATCH FIXTURES (centraal voor alle tests)
+# -------------------------------------------------------------------------
+
+@pytest.fixture
+def mock_get_context():
+    with patch("app.application.rag_service.get_context") as p:
+        yield p
+
+
+@pytest.fixture
+def mock_embed():
+    with patch("app.application.rag_service.embed_text") as p:
+        yield p
+
+
+@pytest.fixture
+def mock_rerank():
+    with patch("app.application.rag_service.reranker_instance.rerank") as p:
+        yield p
+
+
+# -------------------------------------------------------------------------
+# COSINE TESTS
+# -------------------------------------------------------------------------
 
 def test_cosine_basic():
     """Check dat de cosine functie werkt voor eenvoudige vectors."""
     # ARRANGE
     a = [1, 0, 0]
     b = [0, 1, 0]
+
     # ACT
     sim = cosine(a, b)
+
     # ASSERT
     assert np.isclose(sim, 0.0)
 
 
 def test_cosine_same_vector():
     """Check dat cosine van een vector met zichzelf 1 is."""
+    # ARRANGE
     a = [1, 2, 3]
+
+    # ACT
     sim = cosine(a, a)
+
+    # ASSERT
     assert np.isclose(sim, 1.0)
 
 
-@patch("app.application.rag_service.get_context")
-@patch("app.application.rag_service.embed_text")
-@patch("app.application.rag_service.reranker_instance.rerank")
+# -------------------------------------------------------------------------
+# RAG QUERY TESTS
+# -------------------------------------------------------------------------
+
 def test_rag_query_success(mock_rerank, mock_embed, mock_get_context):
     """Test rag_query happy path met mock data voor 'chess'."""
     # ARRANGE
@@ -60,9 +95,6 @@ def test_rag_query_success(mock_rerank, mock_embed, mock_get_context):
     assert result["sources"][1]["id"] == 2
 
 
-@patch("app.application.rag_service.get_context")
-@patch("app.application.rag_service.embed_text")
-@patch("app.application.rag_service.reranker_instance.rerank")
 def test_rag_query_no_matching_context(mock_rerank, mock_embed, mock_get_context):
     """Test rag_query unhappy path waarbij de context leeg is."""
     # ARRANGE
@@ -71,7 +103,6 @@ def test_rag_query_no_matching_context(mock_rerank, mock_embed, mock_get_context
     team_number = 1
 
     mock_get_context.return_value = []
-
     mock_embed.return_value = [0.0, 0.0]
     mock_rerank.return_value = []
 
@@ -83,9 +114,6 @@ def test_rag_query_no_matching_context(mock_rerank, mock_embed, mock_get_context
     assert result["sources"] == []
 
 
-@patch("app.application.rag_service.get_context")
-@patch("app.application.rag_service.embed_text")
-@patch("app.application.rag_service.reranker_instance.rerank")
 def test_rag_query_empty_rerank(mock_rerank, mock_embed, mock_get_context):
     """Test dat rag_query correct een lege output returned als er geen reranked chunks zijn."""
     # ARRANGE
@@ -94,9 +122,7 @@ def test_rag_query_empty_rerank(mock_rerank, mock_embed, mock_get_context):
     team_number = 1
 
     mock_get_context.return_value = []
-
     mock_embed.return_value = [0.0, 0.0]
-
     mock_rerank.return_value = []
 
     # ACT

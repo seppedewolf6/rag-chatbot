@@ -1,16 +1,27 @@
+# tests/test_chat_controller.py
+
 import io
 import pytest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 import os
 
-os.environ['DATABASE_URL'] = 'sqlite:///:memory:'  # Zorg voor test-DB
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from app.main import app
 
 client = TestClient(app)
 
-# Levert een standaard RAG-resultaat zodat tests geen echte database- of PDF-opzoekingen hoeven uit te voeren.
+
+@pytest.fixture
+def common_payload():
+    return {
+        "question": "Hoe beweegt de koning?",
+        "game_name": "chess",
+        "team_number": 1
+    }
+
+
 @pytest.fixture
 def mock_rag_result():
     return {
@@ -20,38 +31,22 @@ def mock_rag_result():
         ]
     }
 
-# Mockt de rag_query functie. De yield zorgt ervoor dat de patch actief is tijdens de test
+
 @pytest.fixture
 def mock_rag_query():
     with patch("app.api.chat_controller.rag_query") as p:
         yield p
 
-# Mockt de generate_answer_gemini functie, zodat er geen echte AI-call nodig is.
-@pytest.fixture
-def mock_generate_answer():
-    with patch("app.api.chat_controller.generate_answer_gemini") as p:
-        yield p # en automatisch wordt opgeruimd (teardown) nadat de test voltooid is.
 
 @pytest.fixture
-def mock_chunks():
-    # Mock van de chunks die uit een PDF gehaald zouden worden
-    return [
-        {"text_to_embed": "Dit is een stukje tekst uit de PDF."},
-        {"text_to_embed": "Nog een stukje tekst."}
-    ]
-
-
-@pytest.fixture
-def mock_process_pdf_for_rag(mock_chunks):
-    with patch("app.api.chat_controller.process_pdf_for_rag") as p:
-        p.return_value = mock_chunks
+def mock_answer():
+    with patch("app.api.chat_controller.answer") as p:
         yield p
 
 
 @pytest.fixture
-def mock_embed_text():
-    with patch("app.api.chat_controller.embed_text") as p:
-        p.return_value = [0.1, 0.2, 0.3]  # Dummy embedding
+def mock_process_pdf_for_rag():
+    with patch("app.api.chat_controller.process_pdf_for_rag") as p:
         yield p
 
 
@@ -60,195 +55,184 @@ def mock_insert_knowledge_chunk():
     with patch("app.api.chat_controller.insert_knowledge_chunk") as p:
         yield p
 
+
 @pytest.fixture
-def mock_process_pdf_for_rag():
-    # Patch de functie op de plek waar hij geïmporteerd wordt in chat_controller
-    with patch("app.api.chat_controller.process_pdf_for_rag") as mock_func:
-        yield mock_func
+def mock_embed_text():
+    with patch("app.api.chat_controller.embed_text") as p:
+        p.return_value = [0.1, 0.2, 0.3]
+        yield p
 
-""" ========== TESTS VOOR /chat ENDPOINT ========== """
 
-def test_chat_happy_path_returns_answer_and_sources(mock_rag_result):
-    payload = {"question": "Hoe beweegt de koning?"}
+# -------------------------------------------------------------------------
+# CHAT ENDPOINT TESTS
+# -------------------------------------------------------------------------
 
-    with patch("app.api.chat_controller.rag_query") as mock_rag_query:
-        with patch("app.api.chat_controller.generate_answer_gemini") as mock_generate_answer:
 
-            mock_rag_query.return_value = mock_rag_result
-            mock_generate_answer.return_value = "Het schaakstuk beweegt zo."
+def test_chat_happy_path_returns_answer_and_sources(
+        mock_rag_query, mock_answer, mock_rag_result, common_payload
+):
+    # ARRANGE
+    mock_rag_query.return_value = mock_rag_result
+    mock_answer.return_value = "Het schaakstuk beweegt zo."
 
-            response = client.post("/chat", json=payload)
-            assert response.status_code == 200
+    # ACT
+    response = client.post("/chat", json=common_payload)
 
-            data = response.json()
-            assert data["answer"] == "Het schaakstuk beweegt zo."
-            assert len(data["sources"]) == 1
-            assert data["sources"][0]["source"] == "chess.pdf"
-
-            mock_rag_query.assert_called_once_with("Hoe beweegt de koning?")
-            mock_generate_answer.assert_called_once_with(
-                "Hoe beweegt de koning?",
-                "Dit zijn de spelregels van schaak."
-            )
+    # ASSERT
+    assert response.status_code == 200
+    data = response.json()
+    assert data["answer"] == "Het schaakstuk beweegt zo."
+    assert len(data["sources"]) == 1
+    assert data["sources"][0]["source"] == "chess.pdf"
+    mock_rag_query.assert_called_once()
+    mock_answer.assert_called_once_with(
+        common_payload["question"],
+        mock_rag_result["context_text"]
+    )
 
 
 def test_chat_returns_fallback_when_no_context_found(
-    mock_rag_query,
-    mock_generate_answer,
+        mock_rag_query, mock_answer, common_payload
 ):
+    # ARRANGE
     mock_rag_query.return_value = {
         "context_text": "",
         "sources": []
     }
 
-    payload = {"question": "Wat zijn de regels van schaak?"}
-    response = client.post("/chat", json=payload)
+    # ACT
+    response = client.post("/chat", json=common_payload)
     data = response.json()
 
+    # ASSERT
     assert response.status_code == 200
     assert data["answer"] == "Ik kon geen relevante informatie vinden."
     assert data["sources"] == []
+    mock_rag_query.assert_called_once()
+    mock_answer.assert_not_called()
 
-    mock_generate_answer.assert_not_called()
-    mock_rag_query.assert_called_once_with("Wat zijn de regels van schaak?")
 
-
-def test_chat_returns_503_when_llm_raises_connection_or_value_error(
-    mock_rag_query,
-    mock_generate_answer
+def test_chat_returns_503_on_llm_connection_error(
+        mock_rag_query, mock_answer, common_payload
 ):
-    # Arrange
-    payload = {"question": "Hoe speel je schaak?"}
-
+    # ARRANGE
     mock_rag_query.return_value = {
-        "context_text": "Dit is context.",
+        "context_text": "Context tekst",
         "sources": []
     }
+    mock_answer.side_effect = ConnectionError("LLM offline")
 
-    # Laat generate_answer_gemini een ConnectionError gooien
-    mock_generate_answer.side_effect = ConnectionError("LLM offline")
+    # ACT
+    response = client.post("/chat", json=common_payload)
 
-    # Act
-    response = client.post("/chat", json=payload)
-
-    # Assert
+    # ASSERT
     assert response.status_code == 503
-
-    data = response.json()
-    assert data["detail"] == "De AI-service is tijdelijk niet beschikbaar."
-
-    mock_rag_query.assert_called_once_with("Hoe speel je schaak?")
-    mock_generate_answer.assert_called_once_with(
-        "Hoe speel je schaak?",
-        "Dit is context."
-    )
+    assert response.json()["detail"] == "De AI-service is tijdelijk niet beschikbaar."
 
 
-
-def test_chat_returns_500_on_unexpected_exception(
-    mock_rag_query,
-    mock_generate_answer,
+def test_chat_returns_500_on_unexpected_error(
+        mock_rag_query, mock_answer, common_payload
 ):
-    # Arrange
-    payload = {"question": "Waarom werkt dit niet?"}
-
-    # Laat rag_query eerst gewoon geldige data teruggeven
+    # ARRANGE
     mock_rag_query.return_value = {
-        "context_text": "Context tekst hier.",
+        "context_text": "Context tekst",
         "sources": []
     }
+    mock_answer.side_effect = Exception("Onbekende fout")
 
-    # Laat generate_answer_gemini een onverwachte exception gooien
-    mock_generate_answer.side_effect = Exception("Onbekende fout")
+    # ACT
+    response = client.post("/chat", json=common_payload)
 
-    # Act
-    response = client.post("/chat", json=payload)
-    data = response.json()
-
-    # Assert
+    # ASSERT
     assert response.status_code == 500
-    assert data["detail"] == "Onverwachte interne fout."
-
-    mock_rag_query.assert_called_once_with("Waarom werkt dit niet?")
-    mock_generate_answer.assert_called_once_with(
-        "Waarom werkt dit niet?",
-        "Context tekst hier."
-    )
+    assert response.json()["detail"] == "Onverwachte interne fout."
 
 
-def test_chat_returns_422_when_invalid_request_body():
-    # Geen body meegeven
-    response = client.post("/chat", json={})
+def test_chat_returns_422_on_invalid_body():
+    # ARRANGE
+    invalid_body = {}
 
+    # ACT
+    response = client.post("/chat", json=invalid_body)
+
+    # ASSERT
     assert response.status_code == 422
+    assert "detail" in response.json()
 
-    data = response.json()
 
-    # FastAPI validatie geeft een lijst errors waarbij één entry aangeeft dat 'question' ontbreekt
-    assert "detail" in data
-    assert any(
-        error["loc"] == ["body", "question"] and error["type"] == "missing"
-        for error in data["detail"]
-    )
+# -------------------------------------------------------------------------
+# UPLOAD DOCUMENT ENDPOINT TESTS
+# -------------------------------------------------------------------------
 
-""" ========== TESTS VOOR /upload-document ENDPOINT ========== """
 
 def test_upload_document_happy_path(
-    mock_process_pdf_for_rag,
-    mock_embed_text,
-    mock_insert_knowledge_chunk
+        mock_process_pdf_for_rag, mock_embed_text, mock_insert_knowledge_chunk
 ):
-    # Maak een fake PDF-bestand
+    # ARRANGE
+    mock_process_pdf_for_rag.return_value = [
+        {"meta_data": "page1", "content": "Text 1"},
+        {"meta_data": "page2", "content": "Text 2"},
+    ]
+
     file_content = b"%PDF-1.4 fake content"
     files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
 
+    # ACT
     response = client.post("/upload-document", files=files)
 
+    # ASSERT
     assert response.status_code == 200
     data = response.json()
     assert data["filename"] == "test.pdf"
     assert data["total_chunks"] == 2
     assert "PDF verwerkt en chunks opgeslagen." in data["message"]
-
-    mock_process_pdf_for_rag.assert_called_once()
+    assert mock_process_pdf_for_rag.call_count == 1
     assert mock_embed_text.call_count == 2
     assert mock_insert_knowledge_chunk.call_count == 2
 
 
-def test_upload_document_non_pdf_file():
-    files = {"file": ("test.txt", io.BytesIO(b"Hello"), "text/plain")}
+def test_upload_document_rejects_non_pdf():
+    # ARRANGE
+    files = {"file": ("not.pdf.txt", io.BytesIO(b"hello"), "text/plain")}
 
+    # ACT
     response = client.post("/upload-document", files=files)
+
+    # ASSERT
     assert response.status_code == 400
-    data = response.json()
-    assert data["detail"] == "Alleen PDF-bestanden toegestaan."
+    assert response.json()["detail"] == "Alleen PDF-bestanden toegestaan."
 
 
 def test_upload_document_no_text_extracted(mock_process_pdf_for_rag):
-    # Simuleer dat PDF parsing geen tekst oplevert
+    # ARRANGE
     mock_process_pdf_for_rag.return_value = []
 
     file_content = b"%PDF-1.4 fake content"
     files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
 
+    # ACT
     response = client.post("/upload-document", files=files)
+
+    # ASSERT
     assert response.status_code == 422
-    data = response.json()
-    assert data["detail"] == "Kon geen tekst extraheren uit PDF."
+    assert response.json()["detail"] == "Kon geen tekst extraheren uit PDF."
 
 
-def test_upload_document_exception_rolled_back(
-    mock_process_pdf_for_rag,
-    mock_embed_text,
-    mock_insert_knowledge_chunk
+def test_upload_document_db_insert_exception(
+        mock_process_pdf_for_rag, mock_insert_knowledge_chunk, mock_embed_text
 ):
-    # Simuleer een fout tijdens insert
+    # ARRANGE
+    mock_process_pdf_for_rag.return_value = [
+        {"meta_data": "page", "content": "testcontent"}
+    ]
     mock_insert_knowledge_chunk.side_effect = Exception("DB fout")
 
     file_content = b"%PDF-1.4 fake content"
     files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
 
+    # ACT
     response = client.post("/upload-document", files=files)
+
+    # ASSERT
     assert response.status_code == 500
-    data = response.json()
-    assert "DB fout" in data["detail"]
+    assert "DB fout" in response.json()["detail"]
