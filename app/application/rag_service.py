@@ -4,7 +4,7 @@ from app.application.ollama_embedding import embed_text
 from app.infrastructure.database.sqlalchemy_repository import get_context
 from app.application.reranker import reranker_instance
 
-TOP_K_GROVE = 10
+TOP_K_GROVE = 6
 TOP_K_FINAAL = 3
 
 def cosine(a, b):
@@ -17,8 +17,6 @@ def cosine(a, b):
 def rag_query(question, game_name, team_number):
    contextdb = get_context(team_number, game_name)
 
-   print(f"[TEST] after get_context in rag_query: {contextdb}")
-
    search_query_text = f"search_query: {question}"
    question_emb = embed_text(search_query_text)
 
@@ -29,52 +27,52 @@ def rag_query(question, game_name, team_number):
        scored.append((sim, item))
 
 
-   candidate_items = sorted(scored, key=lambda x: x[0], reverse=True)[:TOP_K_FINAAL]
+   candidate_items = sorted(scored, key=lambda x: x[0], reverse=True)[:TOP_K_GROVE]
    print(f"[LOG] Here are the results of the cosine similarity: {candidate_items}")
 
-   # Verzamel de pure tekst en metadata van deze 10 kandidaten
-   #candidate_texts = [item[1]['content'] for item in candidate_items]
-   #candidate_metadata = [item[1] for item in candidate_items]
+   #Verzamel de pure tekst en metadata van deze 10 kandidaten
+   candidate_texts = [item[1]['content'] for item in candidate_items]
+   candidate_metadata = [item[1] for item in candidate_items]
 
-   # STAP 2: RERANKING (Nauwkeurige beoordeling met Cross-Encoder)
-   # Roep de Reranker aan; deze retourneert [(score, chunk_text), ...] gesorteerd.
-   #
-   # reranked_scores_and_chunks = reranker_instance.rerank(question, candidate_texts)
-   # print(f"[LOG] scores: {reranked_scores_and_chunks}")
+   #STAP 2: RERANKING (Nauwkeurige beoordeling met Cross-Encoder)
+   #Roep de Reranker aan; deze retourneert [(score, chunk_text), ...] gesorteerd.
 
-   # final_sources = []
-   # context_text_list = []
+   reranked_scores_and_chunks = reranker_instance.rerank(question, candidate_texts)
+   print(f"[LOG] scores: {reranked_scores_and_chunks}")
 
-   # STAP 3: FINALE SELECTIE (Selecteer de Top 3 uit de reranked lijst)
-   # for i in range(TOP_K_FINAAL):
-   #     score, chunk_text = reranked_scores_and_chunks[i]
-   #
-   #     # Zoek de volledige metadata (ID, source) van de chunk op (nodig na sortering)
-   #     # We vergelijken de tekst om de oorspronkelijke metadata terug te vinden.
-   #     original_metadata = next(
-   #         (item for item in candidate_metadata if item['content'] == chunk_text),
-   #         None
-   #     )
-   #
-   #     if original_metadata:
-   #         context_text_list.append(chunk_text)
-   #         final_sources.append({
-   #             "id": original_metadata['id'],
-   #             "source": original_metadata['source'],
-   #             "content": chunk_text
-   #         })
-   #
-   # context_text = "\n".join(context_text_list)
+   final_sources = []
+   context_text_list = []
 
-   context_text = "\n".join([item["content"] for _, item in candidate_items])
-   final_sources = [
-       {
-           "id": item["id"],
-           "source": item["source"],
-           "content": item["content"],
-       }
-       for _, item in candidate_items
-   ]
+   #STAP 3: FINALE SELECTIE (Selecteer de Top 3 uit de reranked lijst)
+   for i in range(TOP_K_FINAAL):
+       score, chunk_text = reranked_scores_and_chunks[i]
+
+       # Zoek de volledige metadata (ID, source) van de chunk op (nodig na sortering)
+       # We vergelijken de tekst om de oorspronkelijke metadata terug te vinden.
+       original_metadata = next(
+           (item for item in candidate_metadata if item['content'] == chunk_text),
+           None
+       )
+
+       if original_metadata:
+           context_text_list.append(chunk_text)
+           final_sources.append({
+               "id": original_metadata['id'],
+               "source": original_metadata['source'],
+               "content": chunk_text
+           })
+
+   context_text = "\n".join(context_text_list)
+
+   # context_text = "\n".join([item["content"] for _, item in candidate_items])
+   # final_sources = [
+   #     {
+   #         "id": item["id"],
+   #         "source": item["source"],
+   #         "content": item["content"],
+   #     }
+   #     for _, item in candidate_items
+   # ]
 
    return {
        "context_text": context_text,

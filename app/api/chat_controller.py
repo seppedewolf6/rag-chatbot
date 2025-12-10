@@ -1,10 +1,11 @@
 # app/api/chat_controller.py
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi.params import Depends
 from sqlalchemy.orm import Session
 
 from app.api.dto.chat_request import ChatRequest
 from app.api.dto.chat_response import ChatResponse
+from app.application.text_analyzer import extract_game_name_from_question
 
 from app.infrastructure.database.sqlalchemy_repository import (
     get_db,
@@ -13,6 +14,7 @@ from app.infrastructure.database.sqlalchemy_repository import (
 from app.application.document_processing_service import process_pdf_for_rag
 from app.application.rag_service import rag_query
 from app.application.ollama_embedding import embed_text
+from app.application.ollama_llm import answer
 from app.application.gemini_llm import generate_answer_gemini
 
 router = APIRouter(prefix="", tags=["Chatbot"])
@@ -20,10 +22,16 @@ router = APIRouter(prefix="", tags=["Chatbot"])
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     try:
-        print(f"[TEST] Game_name: {req.game_name}")
+        #Game naam identificeren als die aanwezig is in de prompt
+        identified_game_name = extract_game_name_from_question(req.question)
+        print(f"[LOG] Geïdentificeerde Game: {identified_game_name}")
+
+        final_game_name = identified_game_name if identified_game_name else req.game_name
+
+        print(f"[LOG] Definitieve Game Filter: {final_game_name}")
+
         # RAG voor spelregels
-        rag_result = rag_query(req.question, req.game_name, req.team_number)
-        print(f"[TEST] rag_result: {rag_result}")
+        rag_result = rag_query(req.question, final_game_name, req.team_number)
         context_text = rag_result["context_text"]
         sources = rag_result["sources"]
 
@@ -37,12 +45,12 @@ def chat(req: ChatRequest):
         print(f"[LOG] Prompt naar model:\nVraag: {req.question}\nContext:\n{context_text}\n---")
 
         # lokaal model
-        # answer = generate_answer(req.question, context)
+        generated_answer = answer(req.question, context_text)
         # Bestaande model met api call
-        answer = generate_answer_gemini(req.question, context_text)
+        #generated_answer = generate_answer_gemini(req.question, context_text)
 
         return ChatResponse(
-            answer=answer,
+            answer=generated_answer,
             sources=sources
         )
 

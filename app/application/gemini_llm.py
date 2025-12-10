@@ -16,17 +16,17 @@ gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 def generate_answer_gemini(question: str, context: str) -> str:
     # Maak de gestructureerde prompt aan, inclusief de rol en context.
     prompt = f"""
-    Je bent een bordspel-assistent.
-    Gebruik de volgende regels als context voor je antwoord. Baseer je antwoord strikt op deze context:
+    You are a board game assistant.
+    Use the following rules as context for your answer. Base your answer strictly on this context:
 
     {context}
 
-    Dit is de vraag van de gebruiker: {question}
-    Antwoord duidelijk en gebruik stappen waar nodig.
+    This is the user's question: {question}
+    Answer clearly and use steps where necessary.
     """
 
     response = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",  # Een snel en capabel model voor deze taak
+        model="gemma-3-4b-it",
         contents=prompt
     )
 
@@ -35,18 +35,22 @@ def generate_answer_gemini(question: str, context: str) -> str:
 
 def create_meta_data(firstpage: str):
     prompt = f"""
-    Je bent een slimme assistent die metadata genereert.
-    Gebruik strikt de volgende tekst als context:
+    You are a smart assistant that generates metadata.
+    Strictly use the following text as context:
     
     {firstpage}
     
-    Vraag: Wat is het korte onderwerp of de titel van dit document? 
-    Beperk je antwoord tot maximaal 5 woorden. Geef alleen het onderwerp, geen uitleg.
-    Als de teamnummer aanwezig is, dan geef je die ook mee met de antwoord.
+    Question: What is the title of this document? 
+    Provide only the topic, no explanation.
+    If the team number is present, include it in the answer.
+    If the document is about the platform, then you must include the word "general" in the answer.
+    
+    Output format:
+    <Title> or <Title> (general)
     """
 
     response = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",  # Een snel en capabel model voor deze taak
+        model="gemma-3-4b-it",
         contents=prompt
     )
 
