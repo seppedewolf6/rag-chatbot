@@ -1,24 +1,25 @@
+image: python:3.11-slim
+
 stages:
   - test
   - build
 
 # --- FASE 1: TESTEN ---
 run_tests:
-  image: python:3.11-slim
   stage: test
   script:
     - pip install --upgrade pip
     - pip install -r requirements.txt
     - pip install -r requirements-test.txt
     - pytest
-  rules:
-    - if: $CI_COMMIT_BRANCH  # draait op alle branches
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  only:
+    - merge_requests
+    - main
 
 # --- FASE 2: BOUWEN & PUBLICEREN ---
 build_image:
-  image: docker:24.0.5
   stage: build
+  image: docker:24.0.5
   services:
     - docker:24.0.5-dind
   variables:
@@ -28,5 +29,5 @@ build_image:
   script:
     - docker build -t $CI_REGISTRY_IMAGE:latest .
     - docker push $CI_REGISTRY_IMAGE:latest
-  rules:
-    - if: $CI_COMMIT_BRANCH  # draait op alle branches
+  only:
+    - main
