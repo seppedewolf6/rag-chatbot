@@ -1,3 +1,5 @@
+# app/domain/game_names.py
+
 from enum import Enum
 
 class GameName(Enum):

@@ -1,7 +1,7 @@
+# app/application/text_analyzer.py
+
 from app.domain.game_names import GameName
 import re
-
-
 
 def extract_game_name_from_question(question: str) -> str | None:
     q_lower = question.lower()

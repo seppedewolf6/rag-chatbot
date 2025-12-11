@@ -1,4 +1,4 @@
-# app/reranker.py
+# app/application/reranker.py
 from sentence_transformers import CrossEncoder
 
 

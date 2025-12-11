@@ -117,6 +117,10 @@ async def upload_document(
             "total_chunks": len(chunks_to_process)
         }
 
+    except HTTPException:
+        # laat HTTPExceptions ongemoeid zodat FastAPI de juiste statuscode gebruikt
+        raise
+
     except Exception as e:
         db.rollback()
         print(f"[FOUT] Documentverwerking mislukte: {e}")
