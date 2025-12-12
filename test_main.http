@@ -60,3 +60,13 @@ Content-Type: application/json
   "game_name": "Reversi"
 }
 
+###
+# @timeout 300000ms
+POST http://localhost:8000/chat
+Content-Type: application/json
+
+{
+  "question": "In what way can the horse move in chess?",
+  "team_number": 7
+}
+
