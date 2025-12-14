@@ -15,7 +15,7 @@ from app.application.document_processing_service import process_pdf_for_rag
 from app.application.rag_service import rag_query
 from app.application.ollama_embedding import embed_text
 from app.application.ollama_llm import answer
-from app.application.gemini_llm import generate_answer_gemini
+# from app.application.gemini_llm import generate_answer_gemini
 
 router = APIRouter(prefix="", tags=["Chatbot"])
 
