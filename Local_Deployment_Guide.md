@@ -10,45 +10,36 @@ Username: AI-chatbot
 Password: gldt-tF2YNLBsL9zUYs4yyxLX
 ```
 
-## Stap 2: Download de Docker Image
+## Stap 2: Run de container
+Zet de docker-compose file in een leeg project van PyCharm. Vergeet ook niet in de root een map "data" te maken met daarin de init.sql file. Dit is nodig om de structuur van de database te definieren.
+Vervolgens run je deze command:
 ```bash
-docker pull registry.gitlab.com/kdg-ti/integratieproject-j3/teams-25-26/team3/ai-chatbot:latest
-
+docker-compose up -d 
 ```
 
-## Stap 3: Start de Service
-```bash
-docker run -d -p 3334:8000 --name ai-chatbot-service registry.gitlab.com/kdg-ti/integratieproject-j3/teams-25-26/team3/ai-chatbot:latest
-```
-
-## Stap 4: Verifieer dat het Werkt
+## Stap 3: Verifieer dat het Werkt
 Open je browser en ga naar:
 ```
 http://localhost:3334/docs
 ```
 
-## Stap 5: Start alle containers
-```bash
-docker-compose up -d --build
-```
-
-## Stap 6: Pull embedding model
+## Stap 4: Pull embedding model
 ```bash
 docker exec -it ollama ollama pull nomic-embed-text
 ```
 
-## Stap 7: Pull LLM model
+## Stap 5: Pull LLM model
 ```bash
 docker exec -it ollama ollama pull gemma3:4b
 ```
 
-## Stap 8: Upload document testen:
+## Stap 6: Upload document testen:
 1. Open web-browser en surf naar http://localhost:3334/docs (UI van Swagger)
 2. Druk op POST /upload-document 
 3. Klik op try it out (rechts)
 4. Upload een PDF (Return code zou 200 moeten zijn)
 
-## Stap 9: Chatten met de bot
+## Stap 7: Chatten met de bot
 1. Open web-browser en surf naar http://localhost:3334/docs (UI van Swagger)
 2. Druk op POST /chat
 3. Klik op try it out (rechts)
