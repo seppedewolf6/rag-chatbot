@@ -7,10 +7,18 @@ OLLAMA_URL = os.getenv("OLLAMA_BASE_URL")
 #Omzetten van tekst naar numerieke vectoren met een model genaamd nomic-embed-text van ollama
 def embed_text(text: str):
     """Generate text embeddings using the Ollama embedding model."""
-    resp = requests.post(
-        f"{OLLAMA_URL}/api/embeddings",
-        json={"model": "nomic-embed-text", "prompt": text},
-    )
+
+    if not OLLAMA_URL:
+        raise ValueError("OLLAMA_BASE_URL is niet ingesteld")
+
+    try:
+        resp = requests.post(
+            f"{OLLAMA_URL}/api/embeddings",
+            json={"model": "nomic-embed-text", "prompt": text},
+        )
+        resp.raise_for_status()
+    except requests.exceptions.HTTPError as err:
+        raise ConnectionError(f"Kan geen verbinding maken met Ollama op {OLLAMA_URL}: {e}")
 
     data = resp.json()
 
