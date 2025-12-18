@@ -1,8 +1,8 @@
 # app/application/ollama_embedding.py
-
+import os
 import requests
 
-OLLAMA_URL = "http://ollama:11434"
+OLLAMA_URL = os.getenv("OLLAMA_BASE_URL")
 
 #Omzetten van tekst naar numerieke vectoren met een model genaamd nomic-embed-text van ollama
 def embed_text(text: str):
