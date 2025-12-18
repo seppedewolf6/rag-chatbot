@@ -82,3 +82,40 @@ def insert_knowledge_chunk(db: Session, chunk_data: Dict, vector_list: List[floa
         "embedding": vector_list,
         "metadata": chunk_data["meta_data"],
     })
+
+
+def get_cached_answer(db: Session, normalized_question: str, game_name: str, team_number: int):
+    sql = text("""
+               SELECT answer, sources
+               FROM chat_cache
+               WHERE normalized_question = :question
+                 AND game_name = :game
+                 AND team_number = :team
+               LIMIT 1
+               """)
+    result = db.execute(sql, {"question": normalized_question, "game": game_name, "team": team_number}).fetchone()
+    if result:
+        return {"answer": result[0], "sources": result[1]}
+    return None
+
+
+def store_cached_answer(db: Session, normalized_question: str, original_question: str,
+                        game_name: str, team_number: int, answer: str, sources):
+    sql = text("""
+               INSERT INTO chat_cache (normalized_question, original_question, game_name, team_number, answer, sources)
+               VALUES (:question, :original, :game, :team, :answer, :sources)
+               ON CONFLICT (normalized_question, game_name, team_number)
+                   DO UPDATE SET answer       = EXCLUDED.answer,
+                                 sources      = EXCLUDED.sources,
+                                 last_used_at = NOW(),
+                                 usage_count  = chat_cache.usage_count + 1
+               """)
+    db.execute(sql, {
+        "question": normalized_question,
+        "original": original_question,
+        "game": game_name,
+        "team": team_number,
+        "answer": answer,
+        "sources": sources
+    })
+    db.commit()
