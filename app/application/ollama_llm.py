@@ -47,3 +47,43 @@ def create_meta_data(firstpage: str):
         timeout=300
     )
     return resp.json()["response"]
+
+
+def answer_stream(question: str, context: str):
+    """
+    Generator die een antwoord van Ollama streamt.
+    Yieldt tekst chunks terwijl ze binnenkomen.
+    """
+    prompt = f"""
+    You are a board game assistant.
+    Use the following rules as context for your answer. Base your answer strictly on this context:
+
+    {context}
+
+    This is the user's question: {question}
+    Answer clearly and use steps where necessary.
+    """
+
+    # Start de streaming request
+    with requests.post(
+        f"{OLLAMA_URL}/api/generate",
+        json={"model": "gemma3:4b", "prompt": prompt, "stream": True},
+        stream=True,
+        timeout=300
+    ) as resp:
+        resp.raise_for_status()
+
+        # Ollama stuurt de response in chunks (json per line)
+        for line in resp.iter_lines():
+            if not line:
+                continue
+            try:
+                data = line.decode("utf-8")
+                # Elke line is JSON: {"response": "...", "done": false/true}
+                chunk = json.loads(data)
+                text_chunk = chunk.get("response")
+                if text_chunk:
+                    yield text_chunk
+            except Exception as e:
+                print(f"[FOUT] Fout tijdens streaming van Ollama: {e}")
+                continue

@@ -14,8 +14,11 @@ from app.infrastructure.database.sqlalchemy_repository import (
 from app.application.document_processing_service import process_pdf_for_rag
 from app.application.rag_service import rag_query
 from app.application.ollama_embedding import embed_text
-from app.application.ollama_llm import answer
+from app.application.ollama_llm import answer, answer_stream
 # from app.application.gemini_llm import generate_answer_gemini
+from fastapi.responses import StreamingResponse
+from typing import Generator
+
 
 router = APIRouter(prefix="", tags=["Chatbot"])
 
@@ -125,3 +128,35 @@ async def upload_document(
         db.rollback()
         print(f"[FOUT] Documentverwerking mislukte: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/chat/stream")
+def chat_stream(req: ChatRequest):
+    try:
+        identified_game_name = extract_game_name_from_question(req.question)
+        final_game_name = identified_game_name if identified_game_name else req.game_name
+
+        rag_result = rag_query(req.question, final_game_name, req.team_number)
+        context_text = rag_result["context_text"]
+
+        if not context_text.strip():
+            def empty_stream():
+                yield "Ik kon geen relevante informatie vinden."
+            return StreamingResponse(empty_stream(), media_type="text/plain")
+
+        def stream_generator() -> Generator[str, None, None]:
+            print("[LOG] Streaming antwoord gestart")
+
+            for chunk in answer_stream(req.question, context_text):
+                yield chunk
+
+            print("[LOG] Streaming antwoord afgerond")
+
+        return StreamingResponse(
+            stream_generator(),
+            media_type="text/plain"
+        )
+
+    except Exception as e:
+        print(f"[FOUT] Streaming chat mislukt: {e}")
+        raise HTTPException(status_code=500, detail="Streaming mislukt")
+
