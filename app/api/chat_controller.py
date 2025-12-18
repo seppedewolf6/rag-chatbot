@@ -22,7 +22,6 @@ from app.application.ollama_llm import answer
 from app.application.text_analyzer import normalize_question
 
 
-# from app.application.gemini_llm import generate_answer_gemini
 
 
 router = APIRouter(prefix="", tags=["Chatbot"])
@@ -78,7 +77,6 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
        # lokaal model
        generated_answer = answer(req.question, context_text)
        # Bestaande model met api call
-       # generated_answer = generate_answer_gemini(req.question, context_text)
 
 
        # Resultaat opslaan in cache

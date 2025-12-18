@@ -7,8 +7,6 @@ stages:
 # --- FASE 1: TESTEN ---
 run_tests:
   stage: test
-  variables:
-    GEMINI_API_KEY: $GEMINI_API_KEY
   script:
     - pip install --upgrade pip
     - pip install -r requirements.txt
