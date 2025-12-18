@@ -24,7 +24,7 @@ from typing import Generator
 
 from app.application.ollama_llm import answer
 from app.application.text_analyzer import normalize_question
-
+from app.application.stream_utils import stream_cached_answer
 
 
 
@@ -181,13 +181,35 @@ async def upload_document(
        raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/chat/stream")
-def chat_stream(req: ChatRequest):
+def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
     try:
+        # Game name bepalen
         identified_game_name = extract_game_name_from_question(req.question)
         final_game_name = identified_game_name if identified_game_name else req.game_name
 
+        # 2. Normaliseer vraag
+        normalized_question = normalize_question(req.question)
+
+        # 3. Cache check
+        cached = get_cached_answer(db, normalized_question, final_game_name, req.team_number)
+
+        if cached:
+            print("[LOG] Streaming cache hit")
+
+            def cached_stream():
+                yield from stream_cached_answer(cached["answer"])
+
+            return StreamingResponse(
+                cached_stream(),
+                media_type="text/plain"
+            )
+
+        print("[LOG] Streaming cache miss")
+
+        # RAG
         rag_result = rag_query(req.question, final_game_name, req.team_number)
         context_text = rag_result["context_text"]
+        sources = rag_result["sources"]
 
         if not context_text.strip():
             def empty_stream():
@@ -197,10 +219,25 @@ def chat_stream(req: ChatRequest):
         def stream_generator() -> Generator[str, None, None]:
             print("[LOG] Streaming antwoord gestart")
 
+            full_answer = ""
+
             for chunk in answer_stream(req.question, context_text):
+                full_answer += chunk
                 yield chunk
 
             print("[LOG] Streaming antwoord afgerond")
+
+            store_cached_answer(
+                db,
+                normalized_question,
+                req.question,
+                final_game_name,
+                req.team_number,
+                full_answer,
+                sources
+            )
+
+            print("[LOG] Streaming antwoord afgerond en gecached")
 
         return StreamingResponse(
             stream_generator(),
