@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from typing import Generator, Dict, List
 import os
 import json
+from app.application.utils import cosine_similarity
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 engine = create_engine(DATABASE_URL)
@@ -86,68 +87,71 @@ def insert_knowledge_chunk(db: Session, chunk_data: Dict, vector_list: List[floa
 
 
 def get_cached_answer(
-        db: Session,
-        normalized_question: str,
-        game_name: str,
-        team_number: int
+    db: Session,
+    question_embedding: list[float],
+    game_name: str,
+    team_number: int,
+    similarity_threshold: float = 0.85
 ):
+    # Haal alle mogelijke cache entries
     sql = text("""
-               SELECT answer, sources
-               FROM chat_cache
-               WHERE normalized_question = :question
-                 AND game_name = :game
-                 AND team_number = :team
-               LIMIT 1
-               """)
+        SELECT answer, sources, embedding
+        FROM chat_cache
+        WHERE game_name = :game AND team_number = :team
+    """)
 
-    row = db.execute(sql, {
-        "question": normalized_question,
-        "game": game_name,
-        "team": team_number
-    }).fetchone()
+    rows = db.execute(sql, {"game": game_name, "team": team_number}).fetchall()
 
-    if row:
+    best_match = None
+    highest_similarity = 0.0
+
+    for row in rows:
+        cached_embedding = row[2]  # FLOAT8[] uit DB
+        sim = cosine_similarity(question_embedding, cached_embedding)
+        if sim > highest_similarity:
+            highest_similarity = sim
+            best_match = row
+
+    if best_match and highest_similarity >= similarity_threshold:
         return {
-            "answer": row[0],
-            "sources": row[1]
+            "answer": best_match[0],
+            "sources": best_match[1],
+            "similarity": highest_similarity
         }
 
     return None
 
 
-import json
-
 def store_cached_answer(
-    db: Session,
-    normalized_question: str,
-    original_question: str,
-    game_name: str,
-    team_number: int,
-    answer: str,
-    sources
+        db: Session,
+        normalized_question: str,
+        original_question: str,
+        game_name: str,
+        team_number: int,
+        answer: str,
+        sources,
+        embedding: list[float]
 ):
     sql = text("""
-        INSERT INTO chat_cache (
-            normalized_question,
-            original_question,
-            game_name,
-            team_number,
-            answer,
-            sources
-        )
-        VALUES (
-            :question,
-            :original,
-            :game,
-            :team,
-            :answer,
-            :sources
-        )
-        ON CONFLICT (normalized_question, game_name, team_number)
-        DO UPDATE SET
-            answer  = EXCLUDED.answer,
-            sources = EXCLUDED.sources
-    """)
+               INSERT INTO chat_cache (normalized_question,
+                                       original_question,
+                                       game_name,
+                                       team_number,
+                                       answer,
+                                       sources,
+                                       embedding)
+               VALUES (:question,
+                       :original,
+                       :game,
+                       :team,
+                       :answer,
+                       :sources,
+                       :embedding)
+
+               ON CONFLICT (normalized_question, game_name, team_number)
+                   DO UPDATE SET answer  = EXCLUDED.answer,
+                                 sources = EXCLUDED.sources
+               """)
 
     db.execute(sql, {
         "question": normalized_question,
@@ -155,7 +159,8 @@ def store_cached_answer(
         "game": game_name,
         "team": team_number,
         "answer": answer,
-        "sources": json.dumps(sources)
+        "sources": json.dumps(sources),
+        "embedding": embedding
     })
 
     db.commit()
