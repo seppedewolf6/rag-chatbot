@@ -49,3 +49,7 @@ def extract_title_and_intro(first_page_text: str, max_chars: int = 300) -> str:
     intro = " ".join(intro_lines)
 
     return f"{title}\n\n{intro}".strip()
+
+def normalize_question(question: str) -> str:
+    """Normaliseer een vraag voor consistente cache lookup."""
+    return " ".join(question.lower().strip().split())
