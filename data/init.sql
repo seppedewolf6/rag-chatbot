@@ -5,7 +5,7 @@ DROP TABLE IF EXISTS chat_cache;
 CREATE TABLE IF NOT EXISTS knowledge
 (
     id        SERIAL PRIMARY KEY,
-    source    VARCHAR(255),  -- <-- NIEUWE KOLOM TOEGEVOEGD
+    source    VARCHAR(255),
     content   TEXT,
     metadata  TEXT,
     embedding FLOAT8[]

@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 from typing import Generator, Dict, List
 import os
+import json
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 engine = create_engine(DATABASE_URL)
@@ -99,23 +100,47 @@ def get_cached_answer(db: Session, normalized_question: str, game_name: str, tea
     return None
 
 
-def store_cached_answer(db: Session, normalized_question: str, original_question: str,
-                        game_name: str, team_number: int, answer: str, sources):
+def store_cached_answer(
+    db: Session,
+    normalized_question: str,
+    original_question: str,
+    game_name: str,
+    team_number: int,
+    answer: str,
+    sources
+):
     sql = text("""
-               INSERT INTO chat_cache (normalized_question, original_question, game_name, team_number, answer, sources)
-               VALUES (:question, :original, :game, :team, :answer, :sources)
-               ON CONFLICT (normalized_question, game_name, team_number)
-                   DO UPDATE SET answer       = EXCLUDED.answer,
-                                 sources      = EXCLUDED.sources,
-                                 last_used_at = NOW(),
-                                 usage_count  = chat_cache.usage_count + 1
-               """)
+        INSERT INTO chat_cache (
+            normalized_question,
+            original_question,
+            game_name,
+            team_number,
+            answer,
+            sources
+        )
+        VALUES (
+            :question,
+            :original,
+            :game,
+            :team,
+            :answer,
+            :sources
+        )
+        ON CONFLICT (normalized_question, game_name, team_number)
+        DO UPDATE SET
+            answer       = EXCLUDED.answer,
+            sources      = EXCLUDED.sources,
+            last_used_at = NOW(),
+            usage_count  = chat_cache.usage_count + 1
+    """)
+
     db.execute(sql, {
         "question": normalized_question,
         "original": original_question,
         "game": game_name,
         "team": team_number,
         "answer": answer,
-        "sources": sources
+        "sources": json.dumps(sources)  # ✅ FIX
     })
+
     db.commit()
