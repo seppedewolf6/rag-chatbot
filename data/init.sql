@@ -13,17 +13,18 @@ CREATE TABLE IF NOT EXISTS knowledge
 
 CREATE TABLE IF NOT EXISTS chat_cache
 (
-    id                   SERIAL PRIMARY KEY,
-    normalized_question   TEXT NOT NULL,
-    original_question     TEXT NOT NULL,
-    game_name             VARCHAR(255),
-    team_number           INTEGER,
-    answer                TEXT NOT NULL,
-    sources               JSONB
+    id                  SERIAL PRIMARY KEY,
+    normalized_question TEXT NOT NULL,
+    original_question   TEXT NOT NULL,
+    game_name           VARCHAR(255),
+    team_number         INTEGER,
+    answer              TEXT NOT NULL,
+    sources             JSONB,
+    embedding           FLOAT8[]
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_chat_cache_entry
-ON chat_cache (normalized_question, game_name, team_number);
+    ON chat_cache (normalized_question, game_name, team_number);
 
 -- -- Voorbeeld spelregels
 -- INSERT INTO knowledge (category, content)
