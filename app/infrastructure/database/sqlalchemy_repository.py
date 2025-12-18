@@ -85,7 +85,12 @@ def insert_knowledge_chunk(db: Session, chunk_data: Dict, vector_list: List[floa
     })
 
 
-def get_cached_answer(db: Session, normalized_question: str, game_name: str, team_number: int):
+def get_cached_answer(
+        db: Session,
+        normalized_question: str,
+        game_name: str,
+        team_number: int
+):
     sql = text("""
                SELECT answer, sources
                FROM chat_cache
@@ -94,11 +99,23 @@ def get_cached_answer(db: Session, normalized_question: str, game_name: str, tea
                  AND team_number = :team
                LIMIT 1
                """)
-    result = db.execute(sql, {"question": normalized_question, "game": game_name, "team": team_number}).fetchone()
-    if result:
-        return {"answer": result[0], "sources": result[1]}
+
+    row = db.execute(sql, {
+        "question": normalized_question,
+        "game": game_name,
+        "team": team_number
+    }).fetchone()
+
+    if row:
+        return {
+            "answer": row[0],
+            "sources": row[1]
+        }
+
     return None
 
+
+import json
 
 def store_cached_answer(
     db: Session,
@@ -128,10 +145,8 @@ def store_cached_answer(
         )
         ON CONFLICT (normalized_question, game_name, team_number)
         DO UPDATE SET
-            answer       = EXCLUDED.answer,
-            sources      = EXCLUDED.sources,
-            last_used_at = NOW(),
-            usage_count  = chat_cache.usage_count + 1
+            answer  = EXCLUDED.answer,
+            sources = EXCLUDED.sources
     """)
 
     db.execute(sql, {
@@ -140,7 +155,7 @@ def store_cached_answer(
         "game": game_name,
         "team": team_number,
         "answer": answer,
-        "sources": json.dumps(sources)  # ✅ FIX
+        "sources": json.dumps(sources)
     })
 
     db.commit()

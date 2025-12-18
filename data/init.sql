@@ -18,13 +18,8 @@ CREATE TABLE IF NOT EXISTS chat_cache
     original_question     TEXT NOT NULL,
     game_name             VARCHAR(255),
     team_number           INTEGER,
-
     answer                TEXT NOT NULL,
-    sources               JSONB,
-
-    created_at            TIMESTAMP DEFAULT NOW(),
-    last_used_at          TIMESTAMP DEFAULT NOW(),
-    usage_count           INTEGER DEFAULT 1
+    sources               JSONB
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_chat_cache_entry
