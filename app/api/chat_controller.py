@@ -46,8 +46,16 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
         # Controleer cache
         cached = get_cached_answer(db, question_embedding, final_game_name, req.team_number)
         if cached:
-            print(f"[LOG] Cache hit voor vraag: {req.question}")
-            return ChatResponse(answer=cached["answer"], sources=cached["sources"])
+            print(
+                f"[LOG] Cache hit "
+                f"(similarity={cached['similarity']:.2f})\n"
+                f"[LOG] Gecachte vraag: {cached['original_question']}\n"
+                f"[LOG] Nieuwe vraag:  {req.question}"
+            )
+            return ChatResponse(
+                answer=cached["answer"],
+                sources=cached["sources"]
+            )
 
         print(f"[LOG] Cache miss voor vraag: {req.question}")
 
@@ -178,7 +186,12 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
         cached = get_cached_answer(db, question_embedding, final_game_name, req.team_number)
 
         if cached:
-            print("[LOG] Streaming cache hit")
+            print(
+                f"[LOG] Streaming cache hit "
+                f"(similarity={cached['similarity']:.2f})\n"
+                f"[LOG] Gecachte vraag: {cached['original_question']}\n"
+                f"[LOG] Nieuwe vraag:  {req.question}"
+            )
 
             def cached_stream():
                 yield from stream_cached_answer(cached["answer"])
@@ -198,6 +211,7 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
         if not context_text.strip():
             def empty_stream():
                 yield "Ik kon geen relevante informatie vinden."
+
             return StreamingResponse(empty_stream(), media_type="text/plain")
 
         def stream_generator() -> Generator[str, None, None]:

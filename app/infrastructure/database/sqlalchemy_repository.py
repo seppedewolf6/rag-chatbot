@@ -91,11 +91,11 @@ def get_cached_answer(
     question_embedding: list[float],
     game_name: str,
     team_number: int,
-    similarity_threshold: float = 0.85
+    similarity_threshold: float = 0.7
 ):
     # Haal alle mogelijke cache entries
     sql = text("""
-        SELECT answer, sources, embedding
+        SELECT original_question, answer, sources, embedding
         FROM chat_cache
         WHERE game_name = :game AND team_number = :team
     """)
@@ -106,16 +106,23 @@ def get_cached_answer(
     highest_similarity = 0.0
 
     for row in rows:
-        cached_embedding = row[2]  # FLOAT8[] uit DB
+        cached_embedding = row[3]
         sim = cosine_similarity(question_embedding, cached_embedding)
+        print(
+            f"[CACHE DEBUG] "
+            f"similarity={sim:.3f} | "
+            f"cached='{row[0]}'"
+        )
+
         if sim > highest_similarity:
             highest_similarity = sim
             best_match = row
 
     if best_match and highest_similarity >= similarity_threshold:
         return {
-            "answer": best_match[0],
-            "sources": best_match[1],
+            "original_question": best_match[0],
+            "answer": best_match[1],
+            "sources": best_match[2],
             "similarity": highest_similarity
         }
 
