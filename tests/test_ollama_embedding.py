@@ -10,8 +10,9 @@ from app.application.ollama_embedding import embed_text
 # -------------------------------------------------------------------------
 @pytest.fixture
 def mock_post():
-    with patch("requests.post") as mock:
-        yield mock
+    with patch("app.application.ollama_embedding.requests.post") as mock_post, \
+         patch("app.application.ollama_embedding.OLLAMA_URL", "http://fake-url"):
+        yield mock_post
 
 
 # -------------------------------------------------------------------------
