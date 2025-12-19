@@ -2,8 +2,9 @@
 
 import requests
 import json
+import os
 
-OLLAMA_URL = "http://ollama:11434"
+OLLAMA_URL = os.getenv("OLLAMA_BASE_URL")
 
 
 def answer(question: str, context: str) -> str:
