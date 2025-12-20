@@ -40,26 +40,3 @@ def embed_text(text: str):
 
     # Als niets klopt, veroorzaak de generieke fout
     raise ValueError(f"Unexpected embedding response: {data}")
-
-#Call naar lokaal llama model
-
-# def generate_answer(question, context):
-#     prompt = f"""
-# Je bent een bordspel-assistent.
-# Gebruik de volgende regels als context voor de antwoord:
-#
-# {context}
-#
-# Dit is de vraag: {question}
-# Antwoord duidelijk en gebruik stappen waar nodig.
-# """
-#     resp = requests.post(
-#         f"{OLLAMA_URL}/api/generate",
-#         json={"model": "llama3.2:1b", "prompt": prompt, "stream": False},
-#         timeout=300
-#     )
-#     return resp.json()["response"]
-
-
-#API call naar gemini 2.5
-

@@ -9,29 +9,55 @@ from app.application.text_analyzer import extract_game_name_from_question
 
 from app.infrastructure.database.sqlalchemy_repository import (
     get_db,
-    insert_knowledge_chunk
+    insert_knowledge_chunk,
+    get_cached_answer,
+    store_cached_answer
 )
 from app.application.document_processing_service import process_pdf_for_rag
 from app.application.rag_service import rag_query
 from app.application.ollama_embedding import embed_text
 from app.application.ollama_llm import answer, answer_stream
-# from app.application.gemini_llm import generate_answer_gemini
 from fastapi.responses import StreamingResponse
 from typing import Generator
 
+from app.application.ollama_llm import answer
+from app.application.text_analyzer import normalize_question
+from app.application.utils import stream_cached_answer
 
 router = APIRouter(prefix="", tags=["Chatbot"])
 
+
 @router.post("/chat", response_model=ChatResponse)
-def chat(req: ChatRequest):
+def chat(req: ChatRequest, db: Session = Depends(get_db)):
     try:
-        #Game naam identificeren als die aanwezig is in de prompt
+        # Game naam identificeren als die aanwezig is in de prompt
         identified_game_name = extract_game_name_from_question(req.question)
         print(f"[LOG] Geïdentificeerde Game: {identified_game_name}")
 
         final_game_name = identified_game_name if identified_game_name else req.game_name
 
         print(f"[LOG] Definitieve Game Filter: {final_game_name}")
+
+        # Vraag normalizeren
+        normalized_question = normalize_question(req.question)
+
+        question_embedding = embed_text(normalized_question)
+
+        # Controleer cache
+        cached = get_cached_answer(db, question_embedding, final_game_name, req.team_number)
+        if cached:
+            print(
+                f"[LOG] Cache hit "
+                f"(similarity={cached['similarity']:.2f})\n"
+                f"[LOG] Gecachte vraag: {cached['original_question']}\n"
+                f"[LOG] Nieuwe vraag:  {req.question}"
+            )
+            return ChatResponse(
+                answer=cached["answer"],
+                sources=cached["sources"]
+            )
+
+        print(f"[LOG] Cache miss voor vraag: {req.question}")
 
         # RAG voor spelregels
         rag_result = rag_query(req.question, final_game_name, req.team_number)
@@ -50,12 +76,24 @@ def chat(req: ChatRequest):
         # lokaal model
         generated_answer = answer(req.question, context_text)
         # Bestaande model met api call
-        #generated_answer = generate_answer_gemini(req.question, context_text)
+
+        # Resultaat opslaan in cache
+        store_cached_answer(
+            db,
+            normalized_question,
+            req.question,
+            final_game_name,
+            req.team_number,
+            generated_answer,
+            sources,
+            question_embedding
+        )
 
         return ChatResponse(
             answer=generated_answer,
             sources=sources
         )
+
 
     except (ConnectionError, ValueError) as e:
         # Vang fouten gerelateerd aan de LLM-verbinding of parsing
@@ -65,6 +103,7 @@ def chat(req: ChatRequest):
             detail="De AI-service is tijdelijk niet beschikbaar."
         )
 
+
     except Exception as e:
         # Vang alle andere onverwachte fouten
         print(f"Onverwachte serverfout: {e}")
@@ -73,11 +112,12 @@ def chat(req: ChatRequest):
             detail="Onverwachte interne fout."
         )
 
+
 # Nieuw endpoint om documenten te uploaden en te verwerken
 @router.post("/upload-document")
 async def upload_document(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db)
+        file: UploadFile = File(...),
+        db: Session = Depends(get_db)
 ):
     if not file.filename.lower().endswith('.pdf'):
         raise HTTPException(status_code=400, detail="Alleen PDF-bestanden toegestaan.")
@@ -101,7 +141,6 @@ async def upload_document(
         # Embedden en opslaan in de database
         total_stored = 0
         for chunk_data in chunks_to_process:
-
             formated_chunk = f"Metadata: {chunk_data['meta_data']}\nContent: {chunk_data['content']}"
 
             # Genereer de embedding vector
@@ -120,36 +159,84 @@ async def upload_document(
             "total_chunks": len(chunks_to_process)
         }
 
+
     except HTTPException:
         # laat HTTPExceptions ongemoeid zodat FastAPI de juiste statuscode gebruikt
         raise
+
 
     except Exception as e:
         db.rollback()
         print(f"[FOUT] Documentverwerking mislukte: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
 @router.post("/chat/stream")
-def chat_stream(req: ChatRequest):
+def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
     try:
+        # Game name bepalen
         identified_game_name = extract_game_name_from_question(req.question)
         final_game_name = identified_game_name if identified_game_name else req.game_name
 
+        # Vraag normaliseren en embedden
+        normalized_question = normalize_question(req.question)
+        question_embedding = embed_text(normalized_question)
+
+        # Cache check
+        cached = get_cached_answer(db, question_embedding, final_game_name, req.team_number)
+
+        if cached:
+            print(
+                f"[LOG] Streaming cache hit "
+                f"(similarity={cached['similarity']:.2f})\n"
+                f"[LOG] Gecachte vraag: {cached['original_question']}\n"
+                f"[LOG] Nieuwe vraag:  {req.question}"
+            )
+
+            def cached_stream():
+                yield from stream_cached_answer(cached["answer"])
+
+            return StreamingResponse(
+                cached_stream(),
+                media_type="text/plain"
+            )
+
+        print("[LOG] Streaming cache miss")
+
+        # RAG ophalen
         rag_result = rag_query(req.question, final_game_name, req.team_number)
         context_text = rag_result["context_text"]
+        sources = rag_result["sources"]
 
         if not context_text.strip():
             def empty_stream():
                 yield "Ik kon geen relevante informatie vinden."
+
             return StreamingResponse(empty_stream(), media_type="text/plain")
 
         def stream_generator() -> Generator[str, None, None]:
             print("[LOG] Streaming antwoord gestart")
 
+            full_answer = ""
             for chunk in answer_stream(req.question, context_text):
+                full_answer += chunk
                 yield chunk
 
             print("[LOG] Streaming antwoord afgerond")
+
+            # Cache opslaan met embedding
+            store_cached_answer(
+                db,
+                normalized_question,
+                req.question,
+                final_game_name,
+                req.team_number,
+                full_answer,
+                sources,
+                question_embedding
+            )
+
+            print("[LOG] Streaming antwoord afgerond en gecached")
 
         return StreamingResponse(
             stream_generator(),
@@ -159,4 +246,3 @@ def chat_stream(req: ChatRequest):
     except Exception as e:
         print(f"[FOUT] Streaming chat mislukt: {e}")
         raise HTTPException(status_code=500, detail="Streaming mislukt")
-

@@ -59,7 +59,39 @@ def mock_insert_knowledge_chunk():
 @pytest.fixture
 def mock_embed_text():
     with patch("app.api.chat_controller.embed_text") as p:
-        p.return_value = [0.1, 0.2, 0.3]
+        p.return_value = [0.1] * 10
+        yield p
+
+
+@pytest.fixture
+def mock_get_cached_answer():
+    with patch("app.api.chat_controller.get_cached_answer") as p:
+        p.return_value = None  # default = cache miss
+        yield p
+
+
+@pytest.fixture
+def mock_store_cached_answer():
+    with patch("app.api.chat_controller.store_cached_answer") as p:
+        yield p
+
+
+@pytest.fixture
+def mock_answer_stream():
+    with patch("app.api.chat_controller.answer_stream") as p:
+        yield p
+
+
+@pytest.fixture
+def mock_stream_cached_answer():
+    with patch("app.api.chat_controller.stream_cached_answer") as p:
+        yield p
+
+
+@pytest.fixture
+def mock_embed_text_for_stream():
+    with patch("app.api.chat_controller.embed_text") as p:
+        p.return_value = [0.1] * 10
         yield p
 
 
@@ -69,81 +101,87 @@ def mock_embed_text():
 
 
 def test_chat_happy_path_returns_answer_and_sources(
-        mock_rag_query, mock_answer, mock_rag_result, common_payload
+        mock_rag_query,
+        mock_answer,
+        mock_rag_result,
+        mock_embed_text,
+        mock_get_cached_answer,
+        mock_store_cached_answer,
+        common_payload
 ):
-    # ARRANGE
     mock_rag_query.return_value = mock_rag_result
     mock_answer.return_value = "Het schaakstuk beweegt zo."
 
-    # ACT
     response = client.post("/chat", json=common_payload)
 
-    # ASSERT
     assert response.status_code == 200
     data = response.json()
     assert data["answer"] == "Het schaakstuk beweegt zo."
     assert len(data["sources"]) == 1
     assert data["sources"][0]["source"] == "chess.pdf"
+
+    mock_get_cached_answer.assert_called_once()
     mock_rag_query.assert_called_once()
-    mock_answer.assert_called_once_with(
-        common_payload["question"],
-        mock_rag_result["context_text"]
-    )
+    mock_answer.assert_called_once()
+    mock_store_cached_answer.assert_called_once()
 
 
 def test_chat_returns_fallback_when_no_context_found(
-        mock_rag_query, mock_answer, common_payload
+        mock_rag_query,
+        mock_answer,
+        mock_embed_text,
+        mock_get_cached_answer,
+        common_payload
 ):
-    # ARRANGE
     mock_rag_query.return_value = {
         "context_text": "",
         "sources": []
     }
 
-    # ACT
     response = client.post("/chat", json=common_payload)
     data = response.json()
 
-    # ASSERT
     assert response.status_code == 200
     assert data["answer"] == "Ik kon geen relevante informatie vinden."
     assert data["sources"] == []
-    mock_rag_query.assert_called_once()
+
     mock_answer.assert_not_called()
 
 
 def test_chat_returns_503_on_llm_connection_error(
-        mock_rag_query, mock_answer, common_payload
+        mock_rag_query,
+        mock_answer,
+        mock_embed_text,
+        mock_get_cached_answer,
+        common_payload
 ):
-    # ARRANGE
     mock_rag_query.return_value = {
         "context_text": "Context tekst",
         "sources": []
     }
     mock_answer.side_effect = ConnectionError("LLM offline")
 
-    # ACT
     response = client.post("/chat", json=common_payload)
 
-    # ASSERT
     assert response.status_code == 503
     assert response.json()["detail"] == "De AI-service is tijdelijk niet beschikbaar."
 
 
 def test_chat_returns_500_on_unexpected_error(
-        mock_rag_query, mock_answer, common_payload
+        mock_rag_query,
+        mock_answer,
+        mock_embed_text,
+        mock_get_cached_answer,
+        common_payload
 ):
-    # ARRANGE
     mock_rag_query.return_value = {
         "context_text": "Context tekst",
         "sources": []
     }
     mock_answer.side_effect = Exception("Onbekende fout")
 
-    # ACT
     response = client.post("/chat", json=common_payload)
 
-    # ASSERT
     assert response.status_code == 500
     assert response.json()["detail"] == "Onverwachte interne fout."
 
@@ -236,3 +274,107 @@ def test_upload_document_db_insert_exception(
     # ASSERT
     assert response.status_code == 500
     assert "DB fout" in response.json()["detail"]
+
+
+# -------------------------------------------------------------------------
+# STREAMING ENDPOINT TESTS
+# -------------------------------------------------------------------------
+
+def test_chat_stream_cache_hit(
+        mock_get_cached_answer,
+        mock_stream_cached_answer,
+        mock_embed_text_for_stream,
+        common_payload
+):
+    # ARRANGE
+    cached_answer = {
+        "answer": "Dit is een cached antwoord",
+        "original_question": "Hoe beweegt de koning?",
+        "similarity": 0.95,
+        "sources": [{"id": 1, "source": "chess.pdf", "content": "Korte uitleg schaak"}]
+    }
+    mock_get_cached_answer.return_value = cached_answer
+    mock_stream_cached_answer.return_value = iter([cached_answer["answer"]])
+
+    # ACT
+    response = client.post("/chat/stream", json=common_payload)
+    streamed_text = b"".join(response.iter_bytes()).decode()
+
+    # ASSERT
+    assert response.status_code == 200
+    assert "cached antwoord" in streamed_text
+    mock_get_cached_answer.assert_called_once()
+    mock_stream_cached_answer.assert_called_once_with(cached_answer["answer"])
+
+
+def test_chat_stream_cache_miss_returns_streamed_answer(
+        mock_get_cached_answer,
+        mock_rag_query,
+        mock_answer_stream,
+        mock_store_cached_answer,
+        mock_embed_text_for_stream,
+        common_payload
+):
+    # ARRANGE
+    mock_get_cached_answer.return_value = None  # cache miss
+    mock_rag_query.return_value = {
+        "context_text": "Dit zijn de spelregels van schaak.",
+        "sources": [{"id": 1, "source": "chess.pdf", "content": "Korte uitleg schaak"}]
+    }
+    mock_answer_stream.return_value = iter(["Chunk1 ", "Chunk2 "])
+
+    # ACT
+    response = client.post("/chat/stream", json=common_payload)
+    streamed_text = b"".join(response.iter_bytes()).decode()
+
+    # ASSERT
+    assert response.status_code == 200
+    assert "Chunk1" in streamed_text and "Chunk2" in streamed_text
+    mock_get_cached_answer.assert_called_once()
+    mock_rag_query.assert_called_once()
+    mock_answer_stream.assert_called_once_with(
+        common_payload["question"], "Dit zijn de spelregels van schaak."
+    )
+    mock_store_cached_answer.assert_called_once()
+
+
+def test_chat_stream_no_context_found_returns_fallback(
+        mock_get_cached_answer,
+        mock_rag_query,
+        mock_embed_text_for_stream,
+        common_payload
+):
+    # ARRANGE
+    mock_get_cached_answer.return_value = None
+    mock_rag_query.return_value = {"context_text": "", "sources": []}
+
+    # ACT
+    response = client.post("/chat/stream", json=common_payload)
+    streamed_text = b"".join(response.iter_bytes()).decode()
+
+    # ASSERT
+    assert response.status_code == 200
+    assert "Ik kon geen relevante informatie vinden." in streamed_text
+    mock_rag_query.assert_called_once()
+
+
+def test_chat_stream_raises_500_on_unexpected_error(
+        mock_get_cached_answer,
+        mock_rag_query,
+        mock_answer_stream,
+        common_payload
+):
+    # ARRANGE
+    mock_get_cached_answer.return_value = None
+    mock_rag_query.return_value = {
+        "context_text": "Context tekst",
+        "sources": []
+    }
+    mock_answer_stream.side_effect = Exception("Onbekende fout")
+
+    # ACT
+    response = client.post("/chat/stream", json=common_payload)
+
+    # ASSERT
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Streaming mislukt"

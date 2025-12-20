@@ -3,6 +3,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 from typing import Generator, Dict, List
 import os
+import json
+from app.application.utils import cosine_similarity
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 engine = create_engine(DATABASE_URL)
@@ -82,3 +84,90 @@ def insert_knowledge_chunk(db: Session, chunk_data: Dict, vector_list: List[floa
         "embedding": vector_list,
         "metadata": chunk_data["meta_data"],
     })
+
+
+def get_cached_answer(
+    db: Session,
+    question_embedding: list[float],
+    game_name: str,
+    team_number: int,
+    similarity_threshold: float = 0.7
+):
+    # Haal alle mogelijke cache entries
+    sql = text("""
+        SELECT original_question, answer, sources, embedding
+        FROM chat_cache
+        WHERE game_name = :game AND team_number = :team
+    """)
+
+    rows = db.execute(sql, {"game": game_name, "team": team_number}).fetchall()
+
+    best_match = None
+    highest_similarity = 0.0
+
+    for row in rows:
+        cached_embedding = row[3]
+        sim = cosine_similarity(question_embedding, cached_embedding)
+        print(
+            f"[CACHE DEBUG] "
+            f"similarity={sim:.3f} | "
+            f"cached='{row[0]}'"
+        )
+
+        if sim > highest_similarity:
+            highest_similarity = sim
+            best_match = row
+
+    if best_match and highest_similarity >= similarity_threshold:
+        return {
+            "original_question": best_match[0],
+            "answer": best_match[1],
+            "sources": best_match[2],
+            "similarity": highest_similarity
+        }
+
+    return None
+
+
+def store_cached_answer(
+        db: Session,
+        normalized_question: str,
+        original_question: str,
+        game_name: str,
+        team_number: int,
+        answer: str,
+        sources,
+        embedding: list[float]
+):
+    sql = text("""
+               INSERT INTO chat_cache (normalized_question,
+                                       original_question,
+                                       game_name,
+                                       team_number,
+                                       answer,
+                                       sources,
+                                       embedding)
+               VALUES (:question,
+                       :original,
+                       :game,
+                       :team,
+                       :answer,
+                       :sources,
+                       :embedding)
+
+               ON CONFLICT (normalized_question, game_name, team_number)
+                   DO UPDATE SET answer  = EXCLUDED.answer,
+                                 sources = EXCLUDED.sources
+               """)
+
+    db.execute(sql, {
+        "question": normalized_question,
+        "original": original_question,
+        "game": game_name,
+        "team": team_number,
+        "answer": answer,
+        "sources": json.dumps(sources),
+        "embedding": embedding
+    })
+
+    db.commit()
