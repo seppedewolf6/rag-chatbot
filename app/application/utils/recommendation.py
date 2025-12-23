@@ -2,30 +2,32 @@
 import random
 
 RECOMMENDATION_KEYWORDS = [
-    "raad",
-    "aanbevel",
-    "aanraden",
-    "welke spellen",
-    "welke games",
-    "zou ik spelen"
+    "recommend",
+    "suggest",
+    "which game",
+    "what should i play",
+    "game should i play",
+    "games should i play"
 ]
 
 INTRO_TEMPLATES = [
-    "We raden deze spellen hieronder aan omdat je eerder gelijkaardige spellen hebt gespeeld.",
-    "Op basis van gelijkaardige spelers bevelen we de volgende spellen aan.",
-    "Deze spellen worden vaak leuk gevonden door spelers met een gelijkaardige smaak.",
-    "Hier zijn enkele spellen die goed bij jouw speelstijl passen.",
-    "Andere spelers zoals jij vonden deze spellen bijzonder interessant.",
-    "Op basis van populaire keuzes raden we je deze spellen aan.",
-    "Deze spellen sluiten goed aan bij wat je waarschijnlijk leuk vindt.",
-    "We hebben een aantal spellen geselecteerd die je mogelijk aanspreken.",
-    "Deze spellen worden sterk aanbevolen binnen jouw profiel.",
-    "Volgens onze aanbevelingen passen deze spellen goed bij jou."
+    "We recommend the following games based on similar games you have played before.",
+    "Based on players with similar preferences, we recommend the following games.",
+    "These games are often enjoyed by players with a similar taste.",
+    "Here are some games that match your playing style well.",
+    "Other players like you found these games particularly interesting.",
+    "Based on popular choices, we recommend these games to you.",
+    "These games are likely to match your interests.",
+    "We have selected a number of games that you may enjoy.",
+    "These games are highly recommended based on your profile.",
+    "According to our recommendations, these games are a good fit for you."
 ]
+
 
 def is_recommendation_question(question: str) -> bool:
     q = question.lower()
     return any(keyword in q for keyword in RECOMMENDATION_KEYWORDS)
+
 
 def build_recommendation_intro() -> str:
     return random.choice(INTRO_TEMPLATES)

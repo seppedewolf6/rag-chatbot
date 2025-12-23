@@ -1,4 +1,6 @@
 # app/api/chat_controller.py
+import random
+
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from fastapi.params import Depends
 from sqlalchemy.orm import Session
@@ -6,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.dto.chat_request import ChatRequest
 from app.api.dto.chat_response import ChatResponse
 from app.application.text_analyzer import extract_game_name_from_question
+from app.application.utils.recommendation import is_recommendation_question, INTRO_TEMPLATES
 
 from app.infrastructure.database.sqlalchemy_repository import (
     get_db,
@@ -22,7 +25,7 @@ from typing import Generator
 
 from app.application.ollama_llm import answer
 from app.application.text_analyzer import normalize_question
-from app.application.utils.streaming import stream_cached_answer
+from app.application.utils.streaming import stream_cached_answer, stream_text
 
 router = APIRouter(prefix="", tags=["Chatbot"])
 
@@ -30,6 +33,45 @@ router = APIRouter(prefix="", tags=["Chatbot"])
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest, db: Session = Depends(get_db)):
     try:
+
+        if is_recommendation_question(req.question):
+            print("[LOG] Recommendation intent gedetecteerd")
+
+            user_id = req.user_id
+
+            print(
+                f"[LOG] Zou HTTP GET sturen naar "
+                f"/recommendation-system/{user_id}/recommendations"
+            )
+
+            # FUTURE IMPLEMENTATION:
+            # response = requests.get(
+            #     f"http://recommendation-service/recommendation-system/{user_id}/recommendations"
+            # )
+            # recommendations = response.json()
+
+            # Mock data voor nu
+            recommendations = [
+                {"name": "Catan"},
+                {"name": "Ticket to Ride"},
+                {"name": "Carcassonne"}
+            ]
+
+            # 3. Antwoord opbouwen
+            intro = random.choice(INTRO_TEMPLATES)
+
+            game_list = "\n".join(
+                f"- {game['name']}" for game in recommendations
+            )
+
+            final_answer = f"{intro}\n\n{game_list}"
+
+            return ChatResponse(
+                answer=final_answer,
+                sources=[]
+            )
+
+
         # Game naam identificeren als die aanwezig is in de prompt
         identified_game_name = extract_game_name_from_question(req.question)
         print(f"[LOG] Geïdentificeerde Game: {identified_game_name}")
@@ -174,6 +216,50 @@ async def upload_document(
 @router.post("/chat/stream")
 def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
     try:
+
+        # 1. Recommendation intent check (PRIORITEIT)
+        if is_recommendation_question(req.question):
+            print("[LOG] Recommendation intent gedetecteerd (stream)")
+
+            user_id = req.user_id
+
+            print(
+                f"[LOG] Zou HTTP GET sturen naar "
+                f"/recommendation-system/{user_id}/recommendations"
+            )
+
+            # FUTURE IMPLEMENTATION:
+            # response = requests.get(
+            #     f"http://recommendation-service/recommendation-system/{user_id}/recommendations"
+            # )
+            # recommendations = response.json()
+
+            # Mock recommendations
+            recommendations = [
+                {"name": "Catan"},
+                {"name": "Ticket to Ride"},
+                {"name": "Carcassonne"}
+            ]
+
+            intro = random.choice(INTRO_TEMPLATES)
+
+            game_list = "\n".join(
+                f"- {game['name']}" for game in recommendations
+            )
+
+            final_answer = f"{intro}\n\n{game_list}"
+
+            def recommendation_stream():
+                print("[LOG] Streaming recommendation antwoord gestart")
+                yield from stream_text(final_answer)
+                print("[LOG] Streaming recommendation antwoord afgerond")
+
+            return StreamingResponse(
+                recommendation_stream(),
+                media_type="text/plain"
+            )
+
+
         # Game name bepalen
         identified_game_name = extract_game_name_from_question(req.question)
         final_game_name = identified_game_name if identified_game_name else req.game_name
