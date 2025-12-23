@@ -22,7 +22,7 @@ from typing import Generator
 
 from app.application.ollama_llm import answer
 from app.application.text_analyzer import normalize_question
-from app.application.utils import stream_cached_answer
+from app.application.utils.streaming import stream_cached_answer
 
 router = APIRouter(prefix="", tags=["Chatbot"])
 
