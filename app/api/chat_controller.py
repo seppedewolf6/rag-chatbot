@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.dto.chat_request import ChatRequest
 from app.api.dto.chat_response import ChatResponse
 from app.application.text_analyzer import extract_game_name_from_question
-from app.application.utils.recommendation import is_recommendation_question, INTRO_TEMPLATES
+from app.application.utils.recommendation import is_recommendation_question, INTRO_TEMPLATES, fetch_recommendations
 
 from app.infrastructure.database.sqlalchemy_repository import (
     get_db,
@@ -37,31 +37,23 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
         if is_recommendation_question(req.question):
             print("[LOG] Recommendation intent gedetecteerd")
 
-            user_id = req.user_id
+            user_id = str(req.user_id).strip()
+            user_id = user_id.replace(":", "")
+            print(f"[LOG] user_id repr: {repr(user_id)}")
 
             print(
                 f"[LOG] Zou HTTP GET sturen naar "
                 f"/recommendation-system/{user_id}/recommendations"
             )
 
-            # FUTURE IMPLEMENTATION:
-            # response = requests.get(
-            #     f"http://recommendation-service/recommendation-system/{user_id}/recommendations"
-            # )
-            # recommendations = response.json()
+            recommendations = fetch_recommendations(user_id)
 
-            # Mock data voor nu
-            recommendations = [
-                {"name": "Catan"},
-                {"name": "Ticket to Ride"},
-                {"name": "Carcassonne"}
-            ]
 
             # 3. Antwoord opbouwen
             intro = random.choice(INTRO_TEMPLATES)
 
             game_list = "\n".join(
-                f"- {game['name']}" for game in recommendations
+                f"- {game}" for game in recommendations
             )
 
             final_answer = f"{intro}\n\n{game_list}"
@@ -221,33 +213,21 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
         if is_recommendation_question(req.question):
             print("[LOG] Recommendation intent gedetecteerd (stream)")
 
-            user_id = req.user_id
+            user_id = str(req.user_id).strip()
+            user_id = user_id.replace(":", "")
+            print(f"[LOG] user_id repr: {repr(user_id)}")
 
             print(
                 f"[LOG] Zou HTTP GET sturen naar "
                 f"/recommendation-system/{user_id}/recommendations"
             )
 
-            # FUTURE IMPLEMENTATION:
-            # response = requests.get(
-            #     f"http://recommendation-service/recommendation-system/{user_id}/recommendations"
-            # )
-            # recommendations = response.json()
-
-            # Mock recommendations
-            recommendations = [
-                {"name": "Catan"},
-                {"name": "Ticket to Ride"},
-                {"name": "Carcassonne"}
-            ]
+            recommendations = fetch_recommendations(user_id)
 
             intro = random.choice(INTRO_TEMPLATES)
 
-            game_list = "\n".join(
-                f"- {game['name']}" for game in recommendations
-            )
 
-            final_answer = f"{intro}\n\n{game_list}"
+            final_answer = f"{intro}\n\n" + "\n".join(f"- {g['name']}" for g in recommendations)
 
             def recommendation_stream():
                 print("[LOG] Streaming recommendation antwoord gestart")
