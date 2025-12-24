@@ -58,7 +58,6 @@ def fetch_recommendations(user_id: str) -> list[dict]:
     # fallback mock data
     print("[WARN] Using fallback mock recommendations")
     return [
-        {"name": "User doesn't have recommendations."},
-        {"name": "Try running the recommendation service locally if not deployed to try again."},
-        {"name": "Otherwise contact the AI-team :)"}
+        {"name": "Something went wrong while fetching recommendations. Try running the recommendation service locally if not deployed to try again. Still not working contact the AI-Team."},
+
     ]
