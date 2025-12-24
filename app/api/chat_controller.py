@@ -226,8 +226,12 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
 
             intro = random.choice(INTRO_TEMPLATES)
 
+            game_list = "\n".join(
+                f"- {g['name']}" if isinstance(g, dict) else f"- {g}"
+                for g in recommendations
+            )
 
-            final_answer = f"{intro}\n\n" + "\n".join(f"- {g['name']}" for g in recommendations)
+            final_answer = f"{intro}\n\n{game_list}"
 
             def recommendation_stream():
                 print("[LOG] Streaming recommendation antwoord gestart")
