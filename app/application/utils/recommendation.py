@@ -3,13 +3,37 @@ import random
 import requests
 
 RECOMMENDATION_KEYWORDS = [
+    # --- Engels ---
     "recommend",
     "suggest",
     "which game",
     "what should i play",
-    "game should i play",
-    "games should i play"
+    "what can i play",
+    "good game",
+    "best game",
+    "fun game",
+    "new game",
+    "looking for a game",
+    "game advice",
+    "play next",
+
+    # --- Nederlands ---
+    "aanbeveling",
+    "raad aan",
+    "suggestie",
+    "welke game",
+    "wat zal ik spelen",
+    "wat moet ik spelen",
+    "wat kan ik spelen",
+    "leuke game",
+    "goede game",
+    "beste game",
+    "nieuwe game",
+    "ik zoek een game",
+    "advies over games",
+    "wat raad je aan",
 ]
+
 
 INTRO_TEMPLATES = [
     "We recommend the following games based on similar games you have played before.",
@@ -35,7 +59,7 @@ def build_recommendation_intro() -> str:
 
 def fetch_recommendations(user_id: str) -> list[dict]:
     """
-    Probeer eerst de externe Recommendation Service,
+    Probeer eerst de gedeployde Recommendation Service,
     bij failure fallback naar localhost (Docker setup).
     """
     urls_to_try = [

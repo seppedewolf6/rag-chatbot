@@ -33,101 +33,76 @@ router = APIRouter(prefix="", tags=["Chatbot"])
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest, db: Session = Depends(get_db)):
     try:
+        print(f"[FLOW] /chat gestart | team={req.team_number}")
 
         if is_recommendation_question(req.question):
-            print("[LOG] Recommendation intent gedetecteerd")
+            print("[FLOW] Recommendation intent gedetecteerd")
 
-            user_id = str(req.user_id).strip()
-            user_id = user_id.replace(":", "")
-            print(f"[LOG] user_id repr: {repr(user_id)}")
-
-            print(
-                f"[LOG] Zou HTTP GET sturen naar "
-                f"/recommendation-system/{user_id}/recommendations"
-            )
+            user_id = str(req.user_id).strip().replace(":", "")
+            print(f"[DATA] user_id={user_id}")
 
             recommendations = fetch_recommendations(user_id)
+            print(f"[RESULT] {len(recommendations)} recommendations ontvangen")
 
-
-            # 3. Antwoord opbouwen
             intro = random.choice(INTRO_TEMPLATES)
-
-            game_list = "\n".join(
-                f"- {game}" for game in recommendations
-            )
-
-            final_answer = f"{intro}\n\n{game_list}"
+            game_list = "\n".join(f"- {game}" for game in recommendations)
 
             return ChatResponse(
-                answer=final_answer,
+                answer=f"{intro}\n\n{game_list}",
                 sources=[]
             )
 
-
-        # Game naam identificeren als die aanwezig is in de prompt
+        # Game detectie
         identified_game_name = extract_game_name_from_question(req.question)
-        print(f"[LOG] Geïdentificeerde Game: {identified_game_name}")
+        final_game = identified_game_name if identified_game_name else req.game_name
 
-        final_game_name = identified_game_name if identified_game_name else req.game_name
+        print(f"[DATA] game_filter={final_game or 'geen'}")
 
-        print(f"[LOG] Definitieve Game Filter: {final_game_name}")
-
-        # Vraag normalizeren
         normalized_question = normalize_question(req.question)
-
         question_embedding = embed_text(normalized_question)
 
         # Controleer cache
-        cached = get_cached_answer(db, question_embedding, final_game_name, req.team_number)
+        cached = get_cached_answer(db, question_embedding, final_game, req.team_number)
         if cached:
-            print(
-                f"[LOG] Cache hit "
-                f"(similarity={cached['similarity']:.2f})\n"
-                f"[LOG] Gecachte vraag: {cached['original_question']}\n"
-                f"[LOG] Nieuwe vraag:  {req.question}"
-            )
+            print(f"[CACHE] HIT (similarity={cached['similarity']:.2f})")
             return ChatResponse(
                 answer=cached["answer"],
                 sources=cached["sources"]
             )
 
-        print(f"[LOG] Cache miss voor vraag: {req.question}")
+        print("[CACHE] MISS → RAG gestart")
 
-        # RAG voor spelregels
-        rag_result = rag_query(req.question, final_game_name, req.team_number)
+        rag_result = rag_query(req.question, final_game, req.team_number)
         context_text = rag_result["context_text"]
         sources = rag_result["sources"]
 
         if not context_text.strip():
+            print("[RAG] Geen context gevonden")
             return ChatResponse(
                 answer="Ik kon geen relevante informatie vinden.",
                 sources=[]
             )
 
-        # Genereer het uiteindelijke antwoord met de opgehaalde context
-        print(f"[LOG] Prompt naar model:\nVraag: {req.question}\nContext:\n{context_text}\n---")
-
-        # lokaal model
+        print("[RAG] Context gevonden → LLM antwoord genereren")
         generated_answer = answer(req.question, context_text)
-        # Bestaande model met api call
 
-        # Resultaat opslaan in cache
         store_cached_answer(
             db,
             normalized_question,
             req.question,
-            final_game_name,
+            final_game,
             req.team_number,
             generated_answer,
             sources,
             question_embedding
         )
 
+        print("[FLOW] Antwoord gegenereerd en gecached")
+
         return ChatResponse(
             answer=generated_answer,
             sources=sources
         )
-
 
     except (ConnectionError, ValueError) as e:
         # Vang fouten gerelateerd aan de LLM-verbinding of parsing
@@ -136,7 +111,6 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
             status_code=503,
             detail="De AI-service is tijdelijk niet beschikbaar."
         )
-
 
     except Exception as e:
         # Vang alle andere onverwachte fouten
@@ -147,33 +121,41 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
         )
 
 
-# Nieuw endpoint om documenten te uploaden en te verwerken
 @router.post("/upload-document")
 async def upload_document(
         file: UploadFile = File(...),
         db: Session = Depends(get_db)
 ):
+    # Valideer bestandstype zo vroeg mogelijk
     if not file.filename.lower().endswith('.pdf'):
-        raise HTTPException(status_code=400, detail="Alleen PDF-bestanden toegestaan.")
+        raise HTTPException(
+            status_code=400,
+            detail="Alleen PDF-bestanden toegestaan."
+        )
+
+    filename = file.filename
+    print(f"[FLOW] Upload gestart | file={filename}")
 
     try:
-        # Lees de binaire inhoud van het geüploade bestand
+        # Lees volledige PDF in geheugen
         file_content = await file.read()
-        filename = file.filename
+        print(f"[DATA] Bestand ingelezen ({len(file_content)} bytes)")
 
-        # Parse de PDF en split de tekst in chunks
+        # Extraheer tekst en split in RAG-chunks
         chunks_to_process = process_pdf_for_rag(file_content, filename)
 
         if not chunks_to_process:
+            print("[ERROR] Geen tekst kunnen extraheren uit PDF")
             raise HTTPException(
                 status_code=422,
                 detail="Kon geen tekst extraheren uit PDF."
             )
 
-        print(f"[LOG] {len(chunks_to_process)} chunks gegenereerd. Start embedding...")
+        print(f"[FLOW] {len(chunks_to_process)} chunks gegenereerd → embedding gestart")
 
-        # Embedden en opslaan in de database
+        # Embed en sla elke chunk op
         total_stored = 0
+
         for chunk_data in chunks_to_process:
             formated_chunk = f"Metadata: {chunk_data['meta_data']}\nContent: {chunk_data['content']}"
 
@@ -185,47 +167,40 @@ async def upload_document(
             total_stored += 1
 
         db.commit()
+        print(f"[DB] chunks succesvol opgeslagen")
 
-        # Retourneren van de chunks als bevestiging van verwerking
         return {
             "message": "PDF verwerkt en chunks opgeslagen.",
             "filename": filename,
             "total_chunks": len(chunks_to_process)
         }
 
-
     except HTTPException:
         # laat HTTPExceptions ongemoeid zodat FastAPI de juiste statuscode gebruikt
         raise
 
-
     except Exception as e:
+        # Rollback voorkomt half opgeslagen documenten
         db.rollback()
-        print(f"[FOUT] Documentverwerking mislukte: {e}")
+        print(f"[ERROR] Documentverwerking mislukt | file={filename} | {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/chat/stream")
 def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
     try:
+        print(f"[FLOW] /chat/stream gestart | team={req.team_number}")
 
-        # 1. Recommendation intent check (PRIORITEIT)
         if is_recommendation_question(req.question):
-            print("[LOG] Recommendation intent gedetecteerd (stream)")
+            print("[FLOW] Recommendation intent (stream)")
 
-            user_id = str(req.user_id).strip()
-            user_id = user_id.replace(":", "")
-            print(f"[LOG] user_id repr: {repr(user_id)}")
-
-            print(
-                f"[LOG] Zou HTTP GET sturen naar "
-                f"/recommendation-system/{user_id}/recommendations"
-            )
+            user_id = str(req.user_id).strip().replace(":", "")
+            print(f"[DATA] user_id={user_id}")
 
             recommendations = fetch_recommendations(user_id)
+            print(f"[RESULT] {len(recommendations)} recommendations")
 
             intro = random.choice(INTRO_TEMPLATES)
-
             game_list = "\n".join(
                 f"- {g['name']}" if isinstance(g, dict) else f"- {g}"
                 for g in recommendations
@@ -234,34 +209,27 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
             final_answer = f"{intro}\n\n{game_list}"
 
             def recommendation_stream():
-                print("[LOG] Streaming recommendation antwoord gestart")
+                print("[STREAM] Recommendation stream gestart")
                 yield from stream_text(final_answer)
-                print("[LOG] Streaming recommendation antwoord afgerond")
+                print("[STREAM] Recommendation stream afgerond")
 
             return StreamingResponse(
                 recommendation_stream(),
                 media_type="text/plain"
             )
 
-
-        # Game name bepalen
+        # Game detectie
         identified_game_name = extract_game_name_from_question(req.question)
-        final_game_name = identified_game_name if identified_game_name else req.game_name
+        final_game = identified_game_name if identified_game_name else req.game_name
+        print(f"[DATA] game_filter={final_game or 'geen'}")
 
-        # Vraag normaliseren en embedden
         normalized_question = normalize_question(req.question)
         question_embedding = embed_text(normalized_question)
 
-        # Cache check
-        cached = get_cached_answer(db, question_embedding, final_game_name, req.team_number)
+        cached = get_cached_answer(db, question_embedding, final_game, req.team_number)
 
         if cached:
-            print(
-                f"[LOG] Streaming cache hit "
-                f"(similarity={cached['similarity']:.2f})\n"
-                f"[LOG] Gecachte vraag: {cached['original_question']}\n"
-                f"[LOG] Nieuwe vraag:  {req.question}"
-            )
+            print("[CACHE] HIT → streaming cached antwoord")
 
             def cached_stream():
                 yield from stream_cached_answer(cached["answer"])
@@ -271,42 +239,40 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
                 media_type="text/plain"
             )
 
-        print("[LOG] Streaming cache miss")
+        print("[CACHE] MISS → RAG gestart (stream)")
 
-        # RAG ophalen
-        rag_result = rag_query(req.question, final_game_name, req.team_number)
+        rag_result = rag_query(req.question, final_game, req.team_number)
         context_text = rag_result["context_text"]
         sources = rag_result["sources"]
 
         if not context_text.strip():
+            print("[RAG] Geen context gevonden")
+
             def empty_stream():
                 yield "Ik kon geen relevante informatie vinden."
 
             return StreamingResponse(empty_stream(), media_type="text/plain")
 
         def stream_generator() -> Generator[str, None, None]:
-            print("[LOG] Streaming antwoord gestart")
-
+            print("[STREAM] LLM stream gestart")
             full_answer = ""
+
             for chunk in answer_stream(req.question, context_text):
                 full_answer += chunk
                 yield chunk
 
-            print("[LOG] Streaming antwoord afgerond")
-
-            # Cache opslaan met embedding
             store_cached_answer(
                 db,
                 normalized_question,
                 req.question,
-                final_game_name,
+                final_game,
                 req.team_number,
                 full_answer,
                 sources,
                 question_embedding
             )
 
-            print("[LOG] Streaming antwoord afgerond en gecached")
+            print("[STREAM] LLM stream afgerond en gecached")
 
         return StreamingResponse(
             stream_generator(),
