@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from typing import Generator, Dict, List
 import os
 import json
-from app.application.utils import cosine_similarity
+from app.application.utils.math import cosine_similarity
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 engine = create_engine(DATABASE_URL)
