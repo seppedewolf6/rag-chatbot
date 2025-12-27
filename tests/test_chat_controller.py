@@ -18,7 +18,8 @@ def common_payload():
     return {
         "question": "Hoe beweegt de koning?",
         "game_name": "chess",
-        "team_number": 1
+        "team_number": 1,
+        "user_id": "test-user-123"
     }
 
 
