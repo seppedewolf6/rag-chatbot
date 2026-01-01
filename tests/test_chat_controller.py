@@ -40,13 +40,8 @@ def mock_rag_query():
 
 
 @pytest.fixture
-def mock_answer_ollama():
-    with patch("app.api.chat_controller.answer_ollama") as p:
-        yield p
-
-@pytest.fixture
-def mock_answer_gemini():
-    with patch("app.api.chat_controller.answer_gemini") as p:
+def mock_llm_get_answer():
+    with patch("app.application.llm_service.get_answer") as p:
         yield p
 
 @pytest.fixture
@@ -82,13 +77,8 @@ def mock_store_cached_answer():
 
 
 @pytest.fixture
-def mock_answer_stream_ollama():
-    with patch("app.api.chat_controller.answer_stream_ollama") as p:
-        yield p
-
-@pytest.fixture
-def mock_answer_stream_gemini():
-    with patch("app.api.chat_controller.answer_stream_ollama") as p:
+def mock_llm_get_streaming_answer():
+    with patch("app.application.llm_service.get_streaming_answer") as p:
         yield p
 
 
@@ -112,7 +102,7 @@ def mock_embed_text_for_stream():
 
 def test_chat_happy_path_returns_answer_and_sources(
         mock_rag_query,
-        mock_answer_ollama,
+        mock_llm_get_answer,
         mock_rag_result,
         mock_embed_text,
         mock_get_cached_answer,
@@ -120,7 +110,7 @@ def test_chat_happy_path_returns_answer_and_sources(
         common_payload
 ):
     mock_rag_query.return_value = mock_rag_result
-    mock_answer_ollama.return_value = "Het schaakstuk beweegt zo."
+    mock_llm_get_answer.return_value = "Het schaakstuk beweegt zo."
 
     response = client.post("/chat", json=common_payload)
 
@@ -132,13 +122,13 @@ def test_chat_happy_path_returns_answer_and_sources(
 
     mock_get_cached_answer.assert_called_once()
     mock_rag_query.assert_called_once()
-    mock_answer_ollama.assert_called_once()
+    mock_llm_get_answer.assert_called_once()
     mock_store_cached_answer.assert_called_once()
 
 
 def test_chat_returns_fallback_when_no_context_found(
         mock_rag_query,
-        mock_answer_ollama,
+        mock_llm_get_answer,
         mock_embed_text,
         mock_get_cached_answer,
         common_payload
@@ -155,12 +145,12 @@ def test_chat_returns_fallback_when_no_context_found(
     assert data["answer"] == "Ik kon geen relevante informatie vinden."
     assert data["sources"] == []
 
-    mock_answer_ollama.assert_not_called()
+    mock_llm_get_answer.assert_not_called()
 
 
 def test_chat_returns_503_on_llm_connection_error(
         mock_rag_query,
-        mock_answer_ollama,
+        mock_llm_get_answer,
         mock_embed_text,
         mock_get_cached_answer,
         common_payload
@@ -169,7 +159,7 @@ def test_chat_returns_503_on_llm_connection_error(
         "context_text": "Context tekst",
         "sources": []
     }
-    mock_answer_ollama.side_effect = ConnectionError("LLM offline")
+    mock_llm_get_answer.side_effect = ConnectionError("LLM offline")
 
     response = client.post("/chat", json=common_payload)
 
@@ -179,7 +169,7 @@ def test_chat_returns_503_on_llm_connection_error(
 
 def test_chat_returns_500_on_unexpected_error(
         mock_rag_query,
-        mock_answer_ollama,
+        mock_llm_get_answer,
         mock_embed_text,
         mock_get_cached_answer,
         common_payload
@@ -188,7 +178,7 @@ def test_chat_returns_500_on_unexpected_error(
         "context_text": "Context tekst",
         "sources": []
     }
-    mock_answer_ollama.side_effect = Exception("Onbekende fout")
+    mock_llm_get_answer.side_effect = Exception("Onbekende fout")
 
     response = client.post("/chat", json=common_payload)
 
@@ -320,7 +310,7 @@ def test_chat_stream_cache_hit(
 def test_chat_stream_cache_miss_returns_streamed_answer(
         mock_get_cached_answer,
         mock_rag_query,
-        mock_answer_stream_ollama,
+        mock_llm_get_streaming_answer,
         mock_store_cached_answer,
         mock_embed_text_for_stream,
         common_payload
@@ -331,7 +321,7 @@ def test_chat_stream_cache_miss_returns_streamed_answer(
         "context_text": "Dit zijn de spelregels van schaak.",
         "sources": [{"id": 1, "source": "chess.pdf", "content": "Korte uitleg schaak"}]
     }
-    mock_answer_stream_ollama.return_value = iter(["Chunk1 ", "Chunk2 "])
+    mock_llm_get_streaming_answer.return_value = iter(["Chunk1 ", "Chunk2 "])
 
     # ACT
     response = client.post("/chat/stream", json=common_payload)
@@ -342,8 +332,10 @@ def test_chat_stream_cache_miss_returns_streamed_answer(
     assert "Chunk1" in streamed_text and "Chunk2" in streamed_text
     mock_get_cached_answer.assert_called_once()
     mock_rag_query.assert_called_once()
-    mock_answer_stream_ollama.assert_called_once_with(
-        common_payload["question"], "Dit zijn de spelregels van schaak."
+    mock_llm_get_streaming_answer.assert_called_once_with(
+        "ollama",
+        common_payload["question"],
+        "Dit zijn de spelregels van schaak."
     )
     mock_store_cached_answer.assert_called_once()
 
@@ -371,7 +363,7 @@ def test_chat_stream_no_context_found_returns_fallback(
 def test_chat_stream_raises_500_on_unexpected_error(
         mock_get_cached_answer,
         mock_rag_query,
-        mock_answer_stream_ollama,
+        mock_llm_get_streaming_answer,
         common_payload
 ):
     # ARRANGE
@@ -380,7 +372,7 @@ def test_chat_stream_raises_500_on_unexpected_error(
         "context_text": "Context tekst",
         "sources": []
     }
-    mock_answer_stream_ollama.side_effect = Exception("Onbekende fout")
+    mock_llm_get_streaming_answer.side_effect = Exception("Onbekende fout")
 
     # ACT
     response = client.post("/chat/stream", json=common_payload)
