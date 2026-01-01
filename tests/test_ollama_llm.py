@@ -3,7 +3,7 @@
 import pytest
 from unittest.mock import patch, MagicMock
 from requests.exceptions import ConnectionError
-from app.application.ollama_llm import answer, create_meta_data
+from app.application.ollama_llm import answer_ollama, create_meta_data_ollama
 
 
 # -------------------------------------------------------------------------
@@ -31,7 +31,7 @@ def test_answer_success(mock_requests_post):
     mock_requests_post.return_value = mock_resp
 
     # ACT
-    result = answer(question, context)
+    result = answer_ollama(question, context)
 
     # ASSERT
     assert result == "Dit zijn de regels van schaken."
@@ -50,7 +50,7 @@ def test_answer_connection_error(mock_requests_post):
 
     # ACT & ASSERT
     with pytest.raises(ConnectionError, match="Server niet bereikbaar"):
-        answer(question, context)
+        answer_ollama(question, context)
 
 
 # -------------------------------------------------------------------------
@@ -66,7 +66,7 @@ def test_create_meta_data_success(mock_requests_post):
     mock_requests_post.return_value = mock_resp
 
     # ACT
-    result = create_meta_data(firstpage)
+    result = create_meta_data_ollama(firstpage)
 
     # ASSERT
     assert result == "Titel van het document"
@@ -83,4 +83,4 @@ def test_create_meta_data_connection_error(mock_requests_post):
 
     # ACT & ASSERT
     with pytest.raises(ConnectionError, match="Server niet bereikbaar"):
-        create_meta_data(firstpage)
+        create_meta_data_ollama(firstpage)

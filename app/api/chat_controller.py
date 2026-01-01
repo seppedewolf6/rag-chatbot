@@ -19,11 +19,11 @@ from app.infrastructure.database.sqlalchemy_repository import (
 from app.application.document_processing_service import process_pdf_for_rag
 from app.application.rag_service import rag_query
 from app.application.ollama_embedding import embed_text
-from app.application.ollama_llm import answer, answer_stream
+from app.application.ollama_llm import answer_ollama, answer_stream_ollama
 from fastapi.responses import StreamingResponse
 from typing import Generator
 
-from app.application.ollama_llm import answer
+from app.application.gemini_llm import answer_gemini
 from app.application.text_analyzer import normalize_question
 from app.application.utils.streaming import stream_cached_answer, stream_text
 
@@ -84,7 +84,12 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
             )
 
         print("[RAG] Context gevonden → LLM antwoord genereren")
-        generated_answer = answer(req.question, context_text)
+        if req.model_provider == "gemini":
+            print("[LLM] Gebruik Gemini via API")
+            generated_answer = answer_gemini(req.question, context_text)
+        else:
+            print("[LLM] Gebruik lokaal Ollama model")
+            generated_answer = answer_ollama(req.question, context_text)
 
         store_cached_answer(
             db,
@@ -124,6 +129,7 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
 @router.post("/upload-document")
 async def upload_document(
         file: UploadFile = File(...),
+        provider: str = Form("ollama"),
         db: Session = Depends(get_db)
 ):
     # Valideer bestandstype zo vroeg mogelijk
@@ -142,7 +148,7 @@ async def upload_document(
         print(f"[DATA] Bestand ingelezen ({len(file_content)} bytes)")
 
         # Extraheer tekst en split in RAG-chunks
-        chunks_to_process = process_pdf_for_rag(file_content, filename)
+        chunks_to_process = process_pdf_for_rag(file_content, filename, provider)
 
         if not chunks_to_process:
             print("[ERROR] Geen tekst kunnen extraheren uit PDF")
@@ -257,7 +263,7 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
             print("[STREAM] LLM stream gestart")
             full_answer = ""
 
-            for chunk in answer_stream(req.question, context_text):
+            for chunk in answer_stream_ollama(req.question, context_text):
                 full_answer += chunk
                 yield chunk
 

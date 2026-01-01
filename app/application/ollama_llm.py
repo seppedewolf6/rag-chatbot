@@ -7,7 +7,7 @@ import os
 OLLAMA_URL = os.getenv("OLLAMA_BASE_URL")
 
 
-def answer(question: str, context: str) -> str:
+def answer_ollama(question: str, context: str) -> str:
     prompt = f"""
         You are a board game assistant.
         Use the following rules as context for your answer. Base your answer strictly on this context:
@@ -26,7 +26,7 @@ def answer(question: str, context: str) -> str:
 
     return resp.json()["response"]
 
-def create_meta_data(firstpage: str):
+def create_meta_data_ollama(firstpage: str):
     prompt = f"""
         You are a smart assistant that generates metadata.
         Strictly use the following text as context:
@@ -52,7 +52,7 @@ def create_meta_data(firstpage: str):
     return resp.json()["response"]
 
 
-def answer_stream(question: str, context: str):
+def answer_stream_ollama(question: str, context: str):
     """
     Generator die een antwoord van Ollama streamt.
     Yieldt tekst chunks terwijl ze binnenkomen.
