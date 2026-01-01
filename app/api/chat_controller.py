@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dto.chat_request import ChatRequest
 from app.api.dto.chat_response import ChatResponse
+from app.application import llm_service
 from app.application.text_analyzer import extract_game_name_from_question
 from app.application.utils.recommendation import is_recommendation_question, INTRO_TEMPLATES, fetch_recommendations
 
@@ -19,11 +20,9 @@ from app.infrastructure.database.sqlalchemy_repository import (
 from app.application.document_processing_service import process_pdf_for_rag
 from app.application.rag_service import rag_query
 from app.application.ollama_embedding import embed_text
-from app.application.ollama_llm import answer_ollama, answer_stream_ollama
 from fastapi.responses import StreamingResponse
 from typing import Generator
 
-from app.application.gemini_llm import answer_gemini
 from app.application.text_analyzer import normalize_question
 from app.application.utils.streaming import stream_cached_answer, stream_text
 
@@ -84,12 +83,9 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
             )
 
         print("[RAG] Context gevonden → LLM antwoord genereren")
-        if req.model_provider == "gemini":
-            print("[LLM] Gebruik Gemini via API")
-            generated_answer = answer_gemini(req.question, context_text)
-        else:
-            print("[LLM] Gebruik lokaal Ollama model")
-            generated_answer = answer_ollama(req.question, context_text)
+
+        # In chat functie:
+        generated_answer = llm_service.get_answer(req.model_provider, req.question, context_text)
 
         store_cached_answer(
             db,
@@ -200,6 +196,12 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
         if is_recommendation_question(req.question):
             print("[FLOW] Recommendation intent (stream)")
 
+            if not req.user_id or not req.user_id.strip():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Om aanbevelingen te kunnen geven, moet een geldig 'user_id' worden meegegeven."
+                )
+
             user_id = str(req.user_id).strip().replace(":", "")
             print(f"[DATA] user_id={user_id}")
 
@@ -263,7 +265,13 @@ def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
             print("[STREAM] LLM stream gestart")
             full_answer = ""
 
-            for chunk in answer_stream_ollama(req.question, context_text):
+            stream_source = llm_service.get_streaming_answer(
+                req.model_provider,
+                req.question,
+                context_text
+            )
+
+            for chunk in stream_source:
                 full_answer += chunk
                 yield chunk
 
