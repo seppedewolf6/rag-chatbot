@@ -6,7 +6,8 @@ import io
 import re
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from app.application.ollama_llm import create_meta_data
+from app.application.ollama_llm import create_meta_data_ollama
+from app.application.gemini_llm import create_meta_data_gemini
 from app.application.text_analyzer import extract_title_and_intro
 
 # Definiëren van een standaard chunk-grootte
@@ -42,7 +43,7 @@ def chunk_text_langchain(text: str) -> List[str]:
     return chunks
 
 
-def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
+def process_pdf_for_rag(file_content: bytes, filename: str, provider="ollama") -> List[Dict]:
     """
     Leest de content van een PDF, extraheert de tekst en splitst deze in chunks.
     """
@@ -84,7 +85,13 @@ def process_pdf_for_rag(file_content: bytes, filename: str) -> List[Dict]:
     # Deel de volledige tekst op in chunks
     text_chunks = chunk_text_langchain(full_text)
 
-    metadata = create_meta_data(start_section_first_page)
+    if provider == "ollama":
+        print("[LOG] Using ollama for metadata generation")
+        metadata = create_meta_data_ollama(start_section_first_page)
+    else :
+        print("[LOG] Using gemini for metadata generation")
+        metadata = create_meta_data_gemini(start_section_first_page)
+
     print(f"[LOG] Metadata van LLM: {metadata}")
 
     # Maak de gestructureerde data

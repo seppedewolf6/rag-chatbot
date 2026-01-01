@@ -6,3 +6,4 @@ class ChatRequest(BaseModel):
     team_number: int
     game_name: str | None = None
     user_id: str
+    model_provider: str = "ollama"
