@@ -10,6 +10,7 @@ from app.api.dto.chat_response import ChatResponse
 from app.application import llm_service
 from app.application.text_analyzer import extract_game_name_from_question
 from app.application.utils.recommendation import is_recommendation_question, INTRO_TEMPLATES, fetch_recommendations
+from app.infrastructure.auth.verify_api_key import verify_api_key
 
 from app.infrastructure.database.sqlalchemy_repository import (
     get_db,
@@ -26,11 +27,15 @@ from typing import Generator
 from app.application.text_analyzer import normalize_question
 from app.application.utils.streaming import stream_cached_answer, stream_text
 
-router = APIRouter(prefix="", tags=["Chatbot"])
+router = APIRouter(prefix="",
+                   tags=["Chatbot"],
+                   dependencies=[Depends(verify_api_key)]
+                   )
 
 
 @router.post("/chat", response_model=ChatResponse)
-def chat(req: ChatRequest, db: Session = Depends(get_db)):
+def chat(req: ChatRequest, db: Session = Depends(get_db), authenticated_team: str = Depends(verify_api_key)):
+    print(f"[AUTH] Request van {authenticated_team}")
     try:
         print(f"[FLOW] /chat gestart | team={req.team_number}")
 
@@ -126,8 +131,9 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
 async def upload_document(
         file: UploadFile = File(...),
         provider: str = Form("ollama"),
-        db: Session = Depends(get_db)
+        db: Session = Depends(get_db), authenticated_team: str = Depends(verify_api_key)
 ):
+    print(f"[AUTH] Request van {authenticated_team}")
     # Valideer bestandstype zo vroeg mogelijk
     if not file.filename.lower().endswith('.pdf'):
         raise HTTPException(
@@ -189,7 +195,8 @@ async def upload_document(
 
 
 @router.post("/chat/stream")
-def chat_stream(req: ChatRequest, db: Session = Depends(get_db)):
+def chat_stream(req: ChatRequest, db: Session = Depends(get_db), authenticated_team: str = Depends(verify_api_key)):
+    print(f"[AUTH] Request van {authenticated_team}")
     try:
         print(f"[FLOW] /chat/stream gestart | team={req.team_number}")
 

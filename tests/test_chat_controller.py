@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 import os
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["API_KEY_AI_TEAM"] = "test-key-123"
+VALID_HEADERS = {"X-API-Key": "test-key-123"}
 
 from app.main import app
 
@@ -112,7 +114,7 @@ def test_chat_happy_path_returns_answer_and_sources(
     mock_rag_query.return_value = mock_rag_result
     mock_llm_get_answer.return_value = "Het schaakstuk beweegt zo."
 
-    response = client.post("/chat", json=common_payload)
+    response = client.post("/chat", json=common_payload, headers=VALID_HEADERS)
 
     assert response.status_code == 200
     data = response.json()
@@ -138,7 +140,7 @@ def test_chat_returns_fallback_when_no_context_found(
         "sources": []
     }
 
-    response = client.post("/chat", json=common_payload)
+    response = client.post("/chat", json=common_payload, headers=VALID_HEADERS)
     data = response.json()
 
     assert response.status_code == 200
@@ -161,7 +163,7 @@ def test_chat_returns_503_on_llm_connection_error(
     }
     mock_llm_get_answer.side_effect = ConnectionError("LLM offline")
 
-    response = client.post("/chat", json=common_payload)
+    response = client.post("/chat", json=common_payload, headers=VALID_HEADERS)
 
     assert response.status_code == 503
     assert response.json()["detail"] == "De AI-service is tijdelijk niet beschikbaar."
@@ -180,7 +182,7 @@ def test_chat_returns_500_on_unexpected_error(
     }
     mock_llm_get_answer.side_effect = Exception("Onbekende fout")
 
-    response = client.post("/chat", json=common_payload)
+    response = client.post("/chat", json=common_payload, headers=VALID_HEADERS)
 
     assert response.status_code == 500
     assert response.json()["detail"] == "Onverwachte interne fout."
@@ -191,7 +193,7 @@ def test_chat_returns_422_on_invalid_body():
     invalid_body = {}
 
     # ACT
-    response = client.post("/chat", json=invalid_body)
+    response = client.post("/chat", json=invalid_body, headers=VALID_HEADERS)
 
     # ASSERT
     assert response.status_code == 422
@@ -216,7 +218,7 @@ def test_upload_document_happy_path(
     files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
 
     # ACT
-    response = client.post("/upload-document", files=files)
+    response = client.post("/upload-document", files=files, headers=VALID_HEADERS)
 
     # ASSERT
     assert response.status_code == 200
@@ -234,7 +236,7 @@ def test_upload_document_rejects_non_pdf():
     files = {"file": ("not.pdf.txt", io.BytesIO(b"hello"), "text/plain")}
 
     # ACT
-    response = client.post("/upload-document", files=files)
+    response = client.post("/upload-document", files=files, headers=VALID_HEADERS)
 
     # ASSERT
     assert response.status_code == 400
@@ -249,7 +251,7 @@ def test_upload_document_no_text_extracted(mock_process_pdf_for_rag):
     files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
 
     # ACT
-    response = client.post("/upload-document", files=files)
+    response = client.post("/upload-document", files=files, headers=VALID_HEADERS)
 
     # ASSERT
     assert response.status_code == 422
@@ -269,7 +271,7 @@ def test_upload_document_db_insert_exception(
     files = {"file": ("test.pdf", io.BytesIO(file_content), "application/pdf")}
 
     # ACT
-    response = client.post("/upload-document", files=files)
+    response = client.post("/upload-document", files=files, headers=VALID_HEADERS)
 
     # ASSERT
     assert response.status_code == 500
@@ -297,7 +299,7 @@ def test_chat_stream_cache_hit(
     mock_stream_cached_answer.return_value = iter([cached_answer["answer"]])
 
     # ACT
-    response = client.post("/chat/stream", json=common_payload)
+    response = client.post("/chat/stream", json=common_payload, headers=VALID_HEADERS)
     streamed_text = b"".join(response.iter_bytes()).decode()
 
     # ASSERT
@@ -324,7 +326,7 @@ def test_chat_stream_cache_miss_returns_streamed_answer(
     mock_llm_get_streaming_answer.return_value = iter(["Chunk1 ", "Chunk2 "])
 
     # ACT
-    response = client.post("/chat/stream", json=common_payload)
+    response = client.post("/chat/stream", json=common_payload, headers=VALID_HEADERS)
     streamed_text = b"".join(response.iter_bytes()).decode()
 
     # ASSERT
@@ -351,7 +353,7 @@ def test_chat_stream_no_context_found_returns_fallback(
     mock_rag_query.return_value = {"context_text": "", "sources": []}
 
     # ACT
-    response = client.post("/chat/stream", json=common_payload)
+    response = client.post("/chat/stream", json=common_payload, headers=VALID_HEADERS)
     streamed_text = b"".join(response.iter_bytes()).decode()
 
     # ASSERT
@@ -375,7 +377,7 @@ def test_chat_stream_raises_500_on_unexpected_error(
     mock_llm_get_streaming_answer.side_effect = Exception("Onbekende fout")
 
     # ACT
-    response = client.post("/chat/stream", json=common_payload)
+    response = client.post("/chat/stream", json=common_payload, headers=VALID_HEADERS)
 
     # ASSERT
     assert response.status_code == 500

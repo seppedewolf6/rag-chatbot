@@ -7,8 +7,6 @@ stages:
 # --- FASE 1: TESTEN ---
 run_tests:
   stage: test
-  variables:
-    GEMINI_API_KEY: $GEMINI_API_KEY
   script:
     - pip install --upgrade pip
     - pip install -r requirements.txt
@@ -29,7 +27,15 @@ build_image:
   before_script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
   script:
-    - docker build -t $CI_REGISTRY_IMAGE:latest .
+    - echo "Building Docker image..."
+    - docker build \
+      --build-arg API_KEY_IAO_7="$API_KEY_IAO_7" \
+      --build-arg API_KEY_IAO_11="$API_KEY_IAO_11" \
+      --build-arg API_KEY_IAO_15="$API_KEY_IAO_15" \
+      --build-arg API_KEY_IAO_19="$API_KEY_IAO_19" \
+      --build-arg API_KEY_IAO_22="$API_KEY_IAO_22" \
+      --build-arg API_KEY_AI_TEAM="$API_KEY_AI_TEAM" \
+      -t $CI_REGISTRY_IMAGE:latest .
     - docker push $CI_REGISTRY_IMAGE:latest
   only:
     - main
