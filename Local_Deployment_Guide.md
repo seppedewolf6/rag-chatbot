@@ -39,13 +39,15 @@ docker exec -it ollama ollama pull gemma3:4b
 3. Klik op try it out (rechts)
 4. Upload een PDF 
 5. Kies welk model je wilt gebruiken (gemini / ollama) 
-6. Default is ollama
+6. Geef je api key mee
+7. Default is ollama
 
 ## Stap 7: Chatten met de bot
 1. Open web-browser en surf naar http://localhost:3334/docs (UI van Swagger)
 2. Druk op POST /chat
 3. Klik op try it out (rechts)
-4. Vul een geldige json in zoals hieronder:
+4. Vul api key van je team in
+5. Vul een geldige json in zoals hieronder:
 ```json
 {
   "question": "string",
@@ -55,5 +57,5 @@ docker exec -it ollama ollama pull gemma3:4b
   "model_provider": "gemini"
 }
 ```
-5. Druk op execute
-6. Je zou nu een antwoord van de bot moeten krijgen
+6. Druk op execute
+7. Je zou nu een antwoord van de bot moeten krijgen
