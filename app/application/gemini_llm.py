@@ -80,7 +80,6 @@ def answer_stream_gemini(question: str, context: str):
     Answer clearly and use steps where necessary.
     """
 
-    # Gebruik generate_content_stream voor streaming
     responses = client.models.generate_content_stream(
         model="gemma-3-4b-it",
         contents=prompt

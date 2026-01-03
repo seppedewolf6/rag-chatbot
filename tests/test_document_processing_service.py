@@ -22,13 +22,8 @@ def mock_pdf_reader():
 
 
 @pytest.fixture
-def mock_create_meta_data_ollama():
-    with patch("app.application.document_processing_service.create_meta_data_ollama") as m:
-        yield m
-
-@pytest.fixture
-def mock_create_meta_data_gemini():
-    with patch("app.application.document_processing_service.create_meta_data_gemini") as m:
+def mock_get_metadata():
+    with patch("app.application.document_processing_service.llm_service.get_metadata") as m:
         yield m
 
 @pytest.fixture
@@ -74,7 +69,7 @@ def test_chunk_text_langchain_mocked_error(mock_split_text):
 # -------------------------------------------------------------------------
 
 def test_process_pdf_for_rag_valid_pdf(
-        mock_pdf_reader, mock_create_meta_data_ollama, mock_extract_title_and_intro
+        mock_pdf_reader, mock_get_metadata, mock_extract_title_and_intro
 ):
     """Test process_pdf_for_rag met een normale PDF en volledige tekst."""
     # ARRANGE
@@ -82,7 +77,7 @@ def test_process_pdf_for_rag_valid_pdf(
     mock_page.extract_text.return_value = "Titel\nIntroductie tekst van PDF"
     mock_pdf_reader.return_value.pages = [mock_page]
     mock_extract_title_and_intro.return_value = "Titel\n\nIntroductie tekst van PDF"
-    mock_create_meta_data_ollama.return_value = "metadata"
+    mock_get_metadata.return_value = "metadata"
     file_content = b"%PDF-1.4 fake pdf content"
     filename = "voorbeeld.pdf"
 
@@ -98,13 +93,13 @@ def test_process_pdf_for_rag_valid_pdf(
 
 
 def test_process_pdf_for_rag_empty_pdf(
-        mock_pdf_reader, mock_create_meta_data_ollama, mock_extract_title_and_intro
+        mock_pdf_reader, mock_get_metadata, mock_extract_title_and_intro
 ):
     """Test process_pdf_for_rag met een lege PDF, moet lege lijst teruggeven."""
     # ARRANGE
     mock_pdf_reader.return_value.pages = []
     mock_extract_title_and_intro.return_value = ""
-    mock_create_meta_data_ollama.return_value = "metadata"
+    mock_get_metadata.return_value = "metadata"
     file_content = b"%PDF-1.4 empty pdf"
     filename = "leeg.pdf"
 

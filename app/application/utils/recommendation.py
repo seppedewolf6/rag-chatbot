@@ -1,6 +1,7 @@
 # app/application/utils/recommendation.py
 import random
 import requests
+import os
 
 RECOMMENDATION_KEYWORDS = [
     # --- Engels ---
@@ -49,6 +50,8 @@ INTRO_TEMPLATES = [
 ]
 
 
+
+
 def is_recommendation_question(question: str) -> bool:
     q = question.lower()
     return any(keyword in q for keyword in RECOMMENDATION_KEYWORDS)
@@ -62,10 +65,17 @@ def fetch_recommendations(user_id: str) -> list[dict]:
     Probeer eerst de gedeployde Recommendation Service,
     bij failure fallback naar localhost (Docker setup).
     """
-    urls_to_try = [
-        f"https://recommendation.team3.techtitans.be/recommendation-system/{user_id}/recommendations",
-        f"http://host.docker.internal:8800/recommendations/{user_id}"
-    ]
+
+    prod_url = os.getenv("REC_SERVICE_URL_PROD")
+    local_url = os.getenv("REC_SERVICE_URL_LOCAL")
+
+    urls_to_try = []
+    if prod_url:
+        urls_to_try.append(f"{prod_url}/{user_id}/recommendations")
+    if local_url:
+        urls_to_try.append(f"{local_url}/recommendations/{user_id}")
+
+    print(f"[LOG] available urls to try: {urls_to_try}")
 
     for url in urls_to_try:
         try:
