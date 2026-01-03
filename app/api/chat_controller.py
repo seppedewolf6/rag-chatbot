@@ -161,9 +161,6 @@ async def upload_document(
 
         print(f"[FLOW] {len(chunks_to_process)} chunks gegenereerd → embedding gestart")
 
-        # Embed en sla elke chunk op
-        total_stored = 0
-
         for chunk_data in chunks_to_process:
             formated_chunk = f"Metadata: {chunk_data['meta_data']}\nContent: {chunk_data['content']}"
 
@@ -172,7 +169,6 @@ async def upload_document(
 
             # Sla de data op in de database via de abstracte functie
             insert_knowledge_chunk(db, chunk_data, vector_list)
-            total_stored += 1
 
         db.commit()
         print(f"[DB] chunks succesvol opgeslagen")

@@ -1,19 +1,12 @@
 # app/application/rag.py
 import numpy as np
 from app.application.ollama_embedding import embed_text
+from app.application.utils.math import cosine_similarity
 from app.infrastructure.database.sqlalchemy_repository import get_context
 from app.application.reranker import reranker_instance
 
 TOP_K_GROVE = 6
 TOP_K_FINAAL = 3
-
-
-def cosine(a, b):
-    # a en b zijn embedding vectors
-    # Cosine similarity meet hoe gelijk twee vectors zijn in richting.
-    # hoe dichterbij de embedding van de vraag bij de embedding van een regel ligt, hoe relevanter die regel is.
-    a, b = np.array(a), np.array(b)
-    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
 
 
 def rag_query(question, game_name, team_number):
@@ -25,7 +18,7 @@ def rag_query(question, game_name, team_number):
     scored = []
     for item in contextdb:
         text_emb = item['embedding']
-        sim = cosine(question_emb, text_emb)
+        sim = cosine_similarity(question_emb, text_emb)
         scored.append((sim, item))
 
     candidate_items = sorted(scored, key=lambda x: x[0], reverse=True)[:TOP_K_GROVE]
@@ -66,16 +59,6 @@ def rag_query(question, game_name, team_number):
             })
 
     context_text = "\n".join(context_text_list)
-
-    # context_text = "\n".join([item["content"] for _, item in candidate_items])
-    # final_sources = [
-    #     {
-    #         "id": item["id"],
-    #         "source": item["source"],
-    #         "content": item["content"],
-    #     }
-    #     for _, item in candidate_items
-    # ]
 
     return {
         "context_text": context_text,

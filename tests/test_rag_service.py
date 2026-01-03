@@ -7,7 +7,8 @@ from unittest.mock import patch, MagicMock
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
-from app.application.rag_service import cosine, rag_query
+from app.application.rag_service import rag_query
+from app.application.utils.math import cosine_similarity
 
 
 # -------------------------------------------------------------------------
@@ -43,7 +44,7 @@ def test_cosine_basic():
     b = [0, 1, 0]
 
     # ACT
-    sim = cosine(a, b)
+    sim = cosine_similarity(a, b)
 
     # ASSERT
     assert np.isclose(sim, 0.0)
@@ -55,7 +56,7 @@ def test_cosine_same_vector():
     a = [1, 2, 3]
 
     # ACT
-    sim = cosine(a, a)
+    sim = cosine_similarity(a, a)
 
     # ASSERT
     assert np.isclose(sim, 1.0)
