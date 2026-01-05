@@ -1,0 +1,52 @@
+sequenceDiagram
+    participant Controller as ChatController
+    participant DocService as document_processing_service.py
+    participant TextAnalyzer as text_analyzer.py
+    participant LLMService as llm_service
+    participant LLM as OllamaLLM / GeminiLLM
+    participant Embedding as ollama_embedding.py
+    participant Repository as sqlalchemy_repository.py
+
+    rect rgb(255, 245, 200)
+        Note over Controller, Controller: Validation Phase
+        Controller->>Controller: Check file extension (.pdf)
+        Controller->>Controller: await file.read()
+    end
+
+    rect rgb(200, 230, 255)
+        Note over Controller, LLM: PDF Processing Phase
+        Controller->>DocService: process_pdf_for_rag(file_content, filename, provider)
+        DocService->>DocService: pypdf.PdfReader(file_content)
+        loop For each page
+            DocService->>DocService: page.extract_text(extraction_mode=layout)
+        end
+        DocService->>TextAnalyzer: extract_title_and_intro(first_page_text)
+        TextAnalyzer-->>DocService: title_and_intro
+        DocService->>DocService: re.sub() - Clean text
+        DocService->>DocService: chunk_text_langchain(full_text)
+        Note right of DocService: RecursiveCharacterTextSplitter chunk_size=1000, overlap=200
+        DocService->>LLMService: get_metadata(provider, first_page)
+        alt provider == ollama
+            LLMService->>LLM: create_meta_data_ollama(first_page)
+        else provider == gemini
+            LLMService->>LLM: create_meta_data_gemini(first_page)
+        end
+        LLM-->>DocService: metadata
+        DocService->>DocService: Build structured_chunks[]
+        DocService-->>Controller: chunks_to_process[]
+    end
+
+    rect rgb(220, 255, 220)
+        Note over Controller, Repository: Embedding and Storage Phase
+        loop For each chunk
+            Controller->>Controller: Format chunk with metadata
+            Controller->>Embedding: embed_text(formatted_chunk)
+            Embedding->>Embedding: POST /api/embeddings
+            Embedding-->>Controller: vector_list[]
+            Controller->>Repository: insert_knowledge_chunk(db, chunk_data, vector_list)
+            Repository->>Repository: INSERT INTO knowledge
+        end
+        Controller->>Repository: db.commit()
+    end
+
+    Controller-->>Controller: message, filename, total_chunks

@@ -1,0 +1,66 @@
+sequenceDiagram
+    participant Controller as ChatController
+    participant TextAnalyzer as text_analyzer.py
+    participant Embedding as ollama_embedding.py
+    participant Repository as sqlalchemy_repository.py
+    participant RAGService as rag_service.py
+    participant Reranker as reranker.py
+    participant LLMService as llm_service.py
+    participant LLM as OllamaLLM / GeminiLLM
+
+    rect rgb(255, 245, 200)
+        Note over Controller, Repository: Question Processing Phase
+        Controller->>TextAnalyzer: extract_game_name_from_question(question)
+        TextAnalyzer-->>Controller: game_name | None
+        Controller->>TextAnalyzer: normalize_question(question)
+        TextAnalyzer-->>Controller: normalized_question
+        Controller->>Embedding: embed_text(normalized_question)
+        Embedding-->>Controller: question_embedding[]
+    end
+
+    rect rgb(230, 230, 250)
+        Note over Controller, Repository: Cache Check Phase
+        Controller->>Repository: get_cached_answer(db, embedding, game, team)
+        Repository-->>Controller: None (cache miss)
+    end
+
+    rect rgb(200, 230, 255)
+        Note over Controller, Reranker: RAG Query Phase
+        Controller->>RAGService: rag_query(question, game, team)
+        RAGService->>Repository: get_context(team, game)
+        Repository-->>RAGService: contextdb[]
+        RAGService->>Embedding: embed_text(search_query)
+        Embedding-->>RAGService: question_emb[]
+        loop For each context item
+            RAGService->>RAGService: cosine(question_emb, text_emb)
+        end
+        RAGService->>RAGService: Sort by similarity - Top K candidates
+        RAGService->>Reranker: rerank(question, candidate_texts)
+        Reranker->>Reranker: model.predict(pairs)
+        Reranker-->>RAGService: scored_chunks[]
+        RAGService->>RAGService: Select Top 3 final sources
+        RAGService-->>Controller: context_text, sources[]
+    end
+
+    rect rgb(220, 255, 220)
+        Note over Controller, LLM: LLM Answer Generation Phase
+        Controller->>LLMService: get_answer(provider, question, context)
+        alt provider == gemini
+            LLMService->>LLM: answer_gemini(question, context)
+            LLM->>LLM: client.models.generate_content()
+        else provider == ollama
+            LLMService->>LLM: answer_ollama(question, context)
+            LLM->>LLM: POST /api/generate
+        end
+        LLM-->>LLMService: generated_answer
+        LLMService-->>Controller: generated_answer
+    end
+
+    rect rgb(255, 220, 220)
+        Note over Controller, Repository: Cache Storage Phase
+        Controller->>Repository: store_cached_answer(db, ...)
+        Repository->>Repository: INSERT INTO chat_cache
+        Repository-->>Controller: committed
+    end
+
+    Controller-->>Controller: ChatResponse(answer, sources)

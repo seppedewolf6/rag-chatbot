@@ -1,0 +1,64 @@
+sequenceDiagram
+    participant Controller as ChatController
+    participant TextAnalyzer as text_analyzer.py
+    participant Embedding as ollama_embedding.py
+    participant Repository as sqlalchemy_repository.py
+    participant RAGService as rag_service.py
+    participant Reranker as reranker.py
+    participant LLMService as llm_service.py
+    participant LLM as OllamaLLM / GeminiLLM
+
+    rect rgb(255, 245, 200)
+        Note over Controller, Repository: Question Processing Phase
+        Controller->>TextAnalyzer: extract_game_name_from_question(question)
+        TextAnalyzer-->>Controller: game_name | None
+        Controller->>TextAnalyzer: normalize_question(question)
+        TextAnalyzer-->>Controller: normalized_question
+        Controller->>Embedding: embed_text(normalized_question)
+        Embedding-->>Controller: question_embedding[]
+    end
+
+    rect rgb(230, 230, 250)
+        Note over Controller, Repository: Cache Check Phase
+        Controller->>Repository: get_cached_answer(db, embedding, game, team)
+        Repository-->>Controller: None (cache miss)
+    end
+
+    rect rgb(200, 230, 255)
+        Note over Controller, Reranker: RAG Query Phase
+        Controller->>RAGService: rag_query(question, game, team)
+        RAGService->>Repository: get_context(team, game)
+        Repository-->>RAGService: contextdb[]
+        RAGService->>Embedding: embed_text(search_query)
+        Embedding-->>RAGService: question_emb[]
+        RAGService->>RAGService: Cosine similarity scoring
+        RAGService->>Reranker: rerank(question, candidate_texts)
+        Reranker-->>RAGService: scored_chunks[]
+        RAGService-->>Controller: context_text, sources[]
+    end
+
+    rect rgb(220, 255, 220)
+        Note over Controller, LLM: Streaming LLM Answer Phase
+        Controller->>LLMService: get_streaming_answer(provider, question, context)
+        alt provider == gemini
+            LLMService->>LLM: answer_stream_gemini(question, context)
+            loop For each response chunk
+                LLM-->>LLMService: response.text
+                LLMService-->>Controller: text_chunk (yield)
+            end
+        else provider == ollama
+            LLMService->>LLM: answer_stream_ollama(question, context)
+            loop For each streamed line
+                LLM-->>LLMService: chunk response
+                LLMService-->>Controller: text_chunk (yield)
+            end
+        end
+    end
+
+    rect rgb(255, 220, 220)
+        Note over Controller, Repository: Cache Storage Phase (after stream completes)
+        Controller->>Repository: store_cached_answer(db, full_answer, ...)
+        Repository-->>Controller: committed
+    end
+
+    Controller-->>Controller: StreamingResponse

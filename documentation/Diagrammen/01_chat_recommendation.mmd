@@ -1,0 +1,25 @@
+sequenceDiagram
+    participant Controller as ChatController
+    participant RecUtils as recommendation.py
+    participant ExtAPI as External Recommendation API
+
+    rect rgb(255, 245, 200)
+        Note over Controller, ExtAPI: Recommendation Detection Phase
+        Controller->>RecUtils: is_recommendation_question(question)
+        RecUtils-->>Controller: True
+    end
+
+    rect rgb(200, 230, 255)
+        Note over Controller, ExtAPI: Recommendation Fetch Phase
+        Controller->>RecUtils: fetch_recommendations(user_id)
+        RecUtils->>ExtAPI: GET /recommendations/{user_id}
+        ExtAPI-->>RecUtils: recommendations[]
+        RecUtils-->>Controller: recommendations[]
+    end
+
+    rect rgb(220, 255, 220)
+        Note over Controller: Response Building Phase
+        Controller->>Controller: random.choice(INTRO_TEMPLATES)
+        Controller->>Controller: Build game_list
+        Controller-->>Controller: ChatResponse(answer, sources=[])
+    end

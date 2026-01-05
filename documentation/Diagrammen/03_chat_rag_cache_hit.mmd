@@ -1,0 +1,30 @@
+sequenceDiagram
+    participant Controller as ChatController
+    participant TextAnalyzer as text_analyzer.py
+    participant Embedding as ollama_embedding.py
+    participant Repository as sqlalchemy_repository.py
+    participant MathUtils as math.py
+
+    rect rgb(255, 245, 200)
+        Note over Controller, Embedding: Question Processing Phase
+        Controller->>TextAnalyzer: extract_game_name_from_question(question)
+        TextAnalyzer-->>Controller: game_name | None
+        Controller->>TextAnalyzer: normalize_question(question)
+        TextAnalyzer-->>Controller: normalized_question
+        Controller->>Embedding: embed_text(normalized_question)
+        Embedding-->>Controller: question_embedding[]
+    end
+
+    rect rgb(220, 255, 220)
+        Note over Controller, MathUtils: Cache Check Phase
+        Controller->>Repository: get_cached_answer(db, embedding, game, team)
+        Repository->>Repository: SELECT FROM chat_cache WHERE game, team
+        loop For each cached row
+            Repository->>MathUtils: cosine_similarity(question_emb, cached_emb)
+            MathUtils-->>Repository: similarity_score
+        end
+        Repository->>Repository: Find best match above threshold
+        Repository-->>Controller: answer, sources, similarity
+    end
+
+    Controller-->>Controller: ChatResponse(answer, sources)
