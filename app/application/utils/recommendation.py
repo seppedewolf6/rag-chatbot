@@ -71,7 +71,7 @@ def fetch_recommendations(user_id: str) -> list[dict]:
 
     urls_to_try = []
     if prod_url:
-        urls_to_try.append(f"{prod_url}/{user_id}/recommendations")
+        urls_to_try.append(f"{prod_url}/recommendations/{user_id}")
     if local_url:
         urls_to_try.append(f"{local_url}/recommendations/{user_id}")
 
